@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildGirl, buildBoy } from './characters.js';
-import { Network, checkServer } from './net.js';
 
 /* ==================== إعدادات اللعبة ==================== */
 const WORLD_RADIUS = 17;
@@ -18,16 +18,12 @@ const scoreEl = document.getElementById('score');
 const heartsEl = document.getElementById('hearts');
 const overlay = document.getElementById('overlay');
 const charOverlay = document.getElementById('charOverlay');
-const serverOverlay = document.getElementById('serverOverlay');
 const endOverlay = document.getElementById('endOverlay');
 const endTitle = document.getElementById('endTitle');
 const endText = document.getElementById('endText');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 const charContinue = document.getElementById('charContinue');
-const serverListEl = document.getElementById('serverList');
-const soloBtn = document.getElementById('soloBtn');
-const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
 
@@ -143,32 +139,61 @@ player.userData.ring = ring;
 
 let selectedChar = 'girl';
 let auraKind = 'love';
+let inuyashaModel = null;
 
 function applyCharacter(kind) {
   selectedChar = kind;
   for (const child of [...player.children]) {
     if (child !== ring) player.remove(child);
   }
-  const model = kind === 'boy' ? buildBoy() : buildGirl();
+  let model;
+  if (kind === 'inuyasha' && inuyashaModel) model = inuyashaModel.clone(true);
+  else model = kind === 'boy' ? buildBoy() : buildGirl();
   player.add(model);
-  player.userData.parts = model.userData.parts;
-  auraKind = kind === 'boy' ? 'fire' : 'love';
-  auraBtn.textContent = kind === 'boy' ? '🔥' : '💖';
-  auraBtn.classList.toggle('fire', kind === 'boy');
+  player.userData.parts = model.userData.parts || null;
+  auraKind = kind === 'boy' || kind === 'inuyasha' ? 'fire' : 'love';
+  auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
+  auraBtn.classList.toggle('fire', auraKind === 'fire');
   previewGirl.scale.setScalar(kind === 'girl' ? 1.15 : 1);
   previewBoy.scale.setScalar(kind === 'boy' ? 1.15 : 1);
+  previewInu.scale.setScalar(kind === 'inuyasha' ? 1.15 : 1);
 }
 
 /* ==================== معاينة الشخصيات في القائمة ==================== */
 const previews = new THREE.Group();
 scene.add(previews);
 const previewGirl = buildGirl();
-previewGirl.position.set(1.2, 0, 0.4);
+previewGirl.position.set(1.9, 0, 0.4);
 const previewBoy = buildBoy();
-previewBoy.position.set(-1.2, 0, 0.4);
-previews.add(previewGirl, previewBoy);
+previewBoy.position.set(0, 0, 0.4);
+const previewInu = new THREE.Group();
+previewInu.position.set(-1.9, 0, 0.4);
+previews.add(previewGirl, previewBoy, previewInu);
 applyCharacter('girl');
 player.visible = false;
+
+/* تحميل مجسم إنوياشا */
+new GLTFLoader().load(
+  'assets/models/inuyasha.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const s = 1.6 / Math.max(size.y, 0.001);
+    model.scale.setScalar(s);
+    box.setFromObject(model);
+    model.position.y -= box.min.y;
+    const center = box.getCenter(new THREE.Vector3());
+    model.position.x -= center.x;
+    model.position.z -= center.z;
+    inuyashaModel = model;
+    previewInu.add(model.clone(true));
+    if (selectedChar === 'inuyasha') applyCharacter('inuyasha');
+    showToast('🗡️ شخصية إنوياشا جاهزة!', 2500);
+  },
+  undefined,
+  () => showToast('تعذر تحميل شخصية إنوياشا')
+);
 
 /* ==================== المدخلات ==================== */
 const keys = {};
@@ -624,7 +649,6 @@ function beginPlay() {
   }
   overlay.classList.add('hidden');
   charOverlay.classList.add('hidden');
-  serverOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   previews.visible = false;
   resetGame();
@@ -665,107 +689,7 @@ document.querySelectorAll('.char-card').forEach((card) => {
   });
 });
 
-charContinue.addEventListener('click', async () => {
-  charOverlay.classList.add('hidden');
-  showToast('جاري الاتصال بالسيرفر…');
-  const joined = await autoJoin();
-  if (!joined) openServers();
-});
-
-/* ==================== السيرفرات ==================== */
-let servers = [];
-let serversLoaded = false;
-
-async function loadServers() {
-  if (serversLoaded) return;
-  serversLoaded = true;
-  try {
-    const res = await fetch('servers.json', { cache: 'no-store' });
-    servers = await res.json();
-  } catch {
-    servers = [];
-  }
-  const params = new URLSearchParams(location.search);
-  const custom = params.get('server');
-  if (custom) {
-    const base = custom.replace(/^wss?:\/\//, '').replace(/\/ws\/?$/, '');
-    const secure = location.protocol === 'https:' ? 'https' : 'http';
-    servers.unshift({
-      name: 'سيرفر الرابط',
-      url: custom,
-      status: `${secure}://${base}/status`,
-    });
-  }
-  /* نفس السيرفر إذا كانت الصفحة مفتوحة منه (محلياً أو عبر نفق) */
-  if (location.protocol.startsWith('http') && !location.hostname.endsWith('github.io')) {
-    const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
-    servers.unshift({
-      name: 'سيرفر هذا الجهاز',
-      url: `${wsProto}://${location.host}/ws`,
-      status: `${location.origin}/status`,
-    });
-  }
-}
-
-async function openServers() {
-  serverOverlay.classList.remove('hidden');
-  serverListEl.innerHTML = '<p class="muted">جاري التحقق من السيرفرات…</p>';
-  await loadServers();
-  const checked = await Promise.all(servers.map(async (s) => ({ ...s, info: await checkServer(s.status) })));
-  serverListEl.innerHTML = '';
-  if (!checked.length) {
-    serverListEl.innerHTML = '<p class="muted">لا توجد سيرفرات معرّفة</p>';
-  }
-  for (const s of checked) {
-    const btn = document.createElement('button');
-    btn.className = 'server' + (s.info ? '' : ' offline');
-    btn.innerHTML = `<span class="dot ${s.info ? 'online' : ''}"></span>
-      <span class="srv-name">${s.name}</span>
-      <span class="srv-info">${s.info ? `متصل • ${s.info.players || 0} لاعب` : 'غير متصل'}</span>`;
-    btn.addEventListener('click', () => joinServer(s));
-    serverListEl.appendChild(btn);
-  }
-}
-
-async function joinServer(s) {
-  try {
-    network = new Network();
-    setupNetworkHandlers();
-    await network.connect(s.url, playerName);
-    online = true;
-    showToast(`انضممت: ${s.name}`);
-    beginPlay();
-    return true;
-  } catch {
-    showToast('ما قدرناش نتصل بالسيرفر — نلعب فردي؟');
-    network = null;
-    online = false;
-    return false;
-  }
-}
-
-/* اتصال تلقائي بأول سيرفر متاح */
-async function autoJoin() {
-  await loadServers();
-  for (const s of servers) {
-    const info = await checkServer(s.status, 2000);
-    if (info) {
-      const ok = await joinServer(s);
-      if (ok) return true;
-    }
-  }
-  showToast('ما لقيناش سيرفر شغّال — اختر من القائمة');
-  return false;
-}
-
-soloBtn.addEventListener('click', () => {
-  beginPlay();
-});
-
-backBtn.addEventListener('click', () => {
-  serverOverlay.classList.add('hidden');
-  charOverlay.classList.remove('hidden');
-});
+charContinue.addEventListener('click', beginPlay);
 
 /* ==================== الحركة ==================== */
 function dampAngle(current, target, lambda, dt) {
@@ -1060,6 +984,7 @@ function animate() {
   } else if (state.mode === 'menu') {
     previewGirl.rotation.y += dt * 0.5;
     previewBoy.rotation.y += dt * 0.5;
+    previewInu.rotation.y += dt * 0.5;
   }
 
   /* اللاعبون البعيدون */

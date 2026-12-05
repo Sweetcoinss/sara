@@ -16,12 +16,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261205g" />
-  <link rel="manifest" href="manifest.webmanifest?v=20261205g" />
+  <link rel="stylesheet" href="css/style.css?v=20261206b" />
+  <link rel="manifest" href="manifest.webmanifest?v=20261206b" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
   </script>
 </head>
 <body>
@@ -75,20 +80,13 @@
           <span class="name">الولد</span>
           <small>هالة النار</small>
         </button>
+        <button class="char-card" data-char="inuyasha">
+          <span class="emoji">🗡️</span>
+          <span class="name">إنوياشا</span>
+          <small>شخصية خاصة</small>
+        </button>
       </div>
       <button id="charContinue">متابعة</button>
-    </div>
-  </div>
-
-  <!-- قائمة السيرفرات -->
-  <div id="serverOverlay" class="overlay hidden">
-    <div class="panel">
-      <h1>قائمة السيرفرات</h1>
-      <div id="serverList"></div>
-      <div class="row">
-        <button id="soloBtn" class="ghost">لعب فردي 🎮</button>
-        <button id="backBtn" class="ghost">رجوع</button>
-      </div>
     </div>
   </div>
 
@@ -101,6 +99,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=20261205g"></script>
+  <script type="module" src="js/main.js?v=20261206b"></script>
 </body>
 </html>
