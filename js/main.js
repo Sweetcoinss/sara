@@ -178,9 +178,9 @@ function makePreviewSlot(x, fallback) {
 }
 
 const previewSlots = {
-  girl: makePreviewSlot(1.9, buildGirl()),
+  girl: makePreviewSlot(1.1, buildGirl()),
   boy: makePreviewSlot(0, buildBoy()),
-  inuyasha: makePreviewSlot(-1.9, null),
+  inuyasha: makePreviewSlot(-1.1, null),
 };
 
 applyCharacter('girl');
@@ -1032,7 +1032,7 @@ function checkCollisions() {
 function updateCameraFraming() {
   const portrait = window.innerHeight > window.innerWidth;
   camOffset.set(0, portrait ? 10 : 7.5, portrait ? 14 : 11);
-  menuCamOffset.set(0, portrait ? 6 : 4.5, portrait ? 8.5 : 6.5);
+  menuCamOffset.set(0, portrait ? 4.2 : 3.2, portrait ? 6 : 4.8);
 }
 
 window.addEventListener('resize', () => {
