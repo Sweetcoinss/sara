@@ -1559,6 +1559,20 @@ function updateSara(dt, t) {
     const lim = 6.6;
     player.position.x = THREE.MathUtils.clamp(player.position.x, ROOM_POS.x - lim, ROOM_POS.x + lim);
     player.position.z = THREE.MathUtils.clamp(player.position.z, ROOM_POS.z - lim, ROOM_POS.z + lim);
+
+    /* منع الدخول في الطاولة والكعكة */
+    const tx = ROOM_POS.x;
+    const tz = ROOM_POS.z + 2;
+    const hw = 1.05;
+    const hd = 0.75;
+    const dx = player.position.x - tx;
+    const dz = player.position.z - tz;
+    if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
+      const pushX = hw - Math.abs(dx);
+      const pushZ = hd - Math.abs(dz);
+      if (pushX < pushZ) player.position.x = tx + Math.sign(dx || 1) * hw;
+      else player.position.z = tz + Math.sign(dz || 1) * hd;
+    }
   } else {
     /* جدران النفق */
     if (player.position.z > -5.8 && player.position.z < 14 && Math.abs(player.position.x) < 2.6) {
