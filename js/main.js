@@ -1447,13 +1447,16 @@ function updateSara(dt, t) {
 
   let target;
   if (firstPerson) {
-    /* منظور أول: التدوير باللمس (سحب الإصبع)، العصا للحركة فقط */
     const fwd = -z;
     target = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)).multiplyScalar(SPEED * fwd);
     const right = new THREE.Vector3(Math.cos(player.rotation.y), 0, -Math.sin(player.rotation.y));
     target.addScaledVector(right, x * SPEED);
   } else {
-    target = new THREE.Vector3(x, 0, z).multiplyScalar(SPEED);
+    /* حركة نسبةً لاتجاه الكاميرا (الطريقة القياسية) */
+    const camYaw = Math.atan2(player.position.x - camera.position.x, player.position.z - camera.position.z);
+    const wx = Math.sin(camYaw) * -z + Math.cos(camYaw) * x;
+    const wz = Math.cos(camYaw) * -z - Math.sin(camYaw) * x;
+    target = new THREE.Vector3(wx, 0, wz).multiplyScalar(SPEED);
   }
   const k = Math.min(1, dt * 12);
   vel.x += (target.x - vel.x) * k;
@@ -1824,7 +1827,14 @@ function animate() {
     camera.lookAt(player.position.x + fx * 4, player.position.y + 1.42 + fy * 4, player.position.z + fz * 4);
   } else {
     const view = state.mode === 'menu' ? menuCamOffset : camOffset;
-    const camTarget = new THREE.Vector3(player.position.x, view.y + height * 0.35, player.position.z + view.z);
+    let tx = player.position.x;
+    let tz = player.position.z + view.z;
+    if (state.mode === 'playing') {
+      /* الكاميرا تدور وراء ظهر الشخصية */
+      tx = player.position.x - Math.sin(player.rotation.y) * view.z;
+      tz = player.position.z - Math.cos(player.rotation.y) * view.z;
+    }
+    const camTarget = new THREE.Vector3(tx, view.y + height * 0.35, tz);
     camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
     camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
   }
