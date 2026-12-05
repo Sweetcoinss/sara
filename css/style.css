@@ -82,8 +82,11 @@ body {
   opacity: 0;
   transition: opacity 0.35s;
   white-space: nowrap;
-  pointer-events: none;
+  cursor: pointer;
   z-index: 11;
+  font-family: inherit;
+  min-height: auto;
+  box-shadow: none;
 }
 
 #guide.show {

@@ -8,6 +8,7 @@ import { Network, checkServer } from './net.js';
 const WORLD_RADIUS = 17;
 const MAX_HEARTS = 5;
 const ENABLE_MONSTERS = false;
+const ENABLE_CRYSTALS = false;
 const SPEED = 7;
 const GRAVITY = -26;
 const JUMP_VELOCITY = 9.5;
@@ -34,6 +35,13 @@ const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
 const guideEl = document.getElementById('guide');
+guideEl.addEventListener('click', () => {
+  if (state.mode !== 'playing') return;
+  const dx = outerDoor.position.x - player.position.x;
+  const dz = outerDoor.position.z - player.position.z;
+  player.rotation.y = Math.atan2(dx, dz);
+  showToast('🧭 الباب قدامك', 1500);
+});
 
 let toastTimer = 0;
 function showToast(msg, ms = 2800) {
@@ -359,6 +367,7 @@ scene.add(roomGroup);
 /* ==================== زينة عيد الميلاد ==================== */
 const partyBalloons = [];
 const partyConfetti = [];
+const partyFlames = [];
 {
   const balloonColors = [0xff6ec0, 0xffd740, 0x7ee8ff, 0xb388ff, 0x69f0ae];
   const stringMat = new THREE.MeshBasicMaterial({ color: 0x9999aa });
@@ -392,34 +401,99 @@ const partyConfetti = [];
   roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, -0.7, 0.375, 1.6));
   roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, 0.7, 0.375, 1.6));
 
-  const cakeBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.46, 0.22, 24),
-    new THREE.MeshStandardMaterial({ color: 0xffc1dd, roughness: 0.7 })
+  /* طبق */
+  const plate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.56, 0.6, 0.05, 32),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.2 })
   );
-  cakeBase.position.set(0, 0.86, 2);
-  roomGroup.add(cakeBase);
-  const frosting = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.44, 0.42, 0.08, 24),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
-  );
-  frosting.position.set(0, 0.99, 2);
-  roomGroup.add(frosting);
+  plate.position.set(0, 0.78, 2);
+  roomGroup.add(plate);
 
-  const candleMat = new THREE.MeshStandardMaterial({ color: 0x7ee8ff, roughness: 0.6 });
-  const flameMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff8a00, emissiveIntensity: 1 });
+  /* الطبقة السفلية (وردية) */
+  const tier1 = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.44, 0.48, 0.24, 32),
+    new THREE.MeshStandardMaterial({ color: 0xff9ec8, roughness: 0.65 })
+  );
+  tier1.position.set(0, 0.93, 2);
+  roomGroup.add(tier1);
+
+  /* الطبقة العلوية (كريمية) */
+  const tier2 = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.32, 0.2, 32),
+    new THREE.MeshStandardMaterial({ color: 0xfff4e6, roughness: 0.6 })
+  );
+  tier2.position.set(0, 1.15, 2);
+  roomGroup.add(tier2);
+
+  /* كريمة متقطرة حول الحواف */
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const drip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), creamMat);
+    drip.position.set(Math.cos(a) * 0.45, 1.05, 2 + Math.sin(a) * 0.45);
+    drip.scale.y = 1.6;
+    roomGroup.add(drip);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.3;
+    const drip = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), creamMat);
+    drip.position.set(Math.cos(a) * 0.3, 1.25, 2 + Math.sin(a) * 0.3);
+    drip.scale.y = 1.5;
+    roomGroup.add(drip);
+  }
+
+  /* كرز فوق */
+  const cherryMat = new THREE.MeshStandardMaterial({ color: 0xff2d55, roughness: 0.35 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), cherryMat);
+    cherry.position.set(Math.cos(a) * 0.2, 1.27, 2 + Math.sin(a) * 0.2);
+    roomGroup.add(cherry);
+  }
+
+  /* الشموع المنوّرة */
+  const flameGlowTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(255, 220, 120, 0.95)');
+    gr.addColorStop(0.4, 'rgba(255, 160, 40, 0.45)');
+    gr.addColorStop(1, 'rgba(255, 120, 0, 0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+
+  const candleColors = [0xff6ec0, 0x7ee8ff, 0xffd740, 0xb388ff, 0x69f0ae];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const cx = Math.cos(a) * 0.22;
-    const cz = 2 + Math.sin(a) * 0.22;
-    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 8), candleMat);
-    candle.position.set(cx, 1.11, cz);
+    const cx = Math.cos(a) * 0.17;
+    const cz = 2 + Math.sin(a) * 0.17;
+    const candle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, 0.2, 10),
+      new THREE.MeshStandardMaterial({ color: candleColors[i], roughness: 0.6 })
+    );
+    candle.position.set(cx, 1.34, cz);
     roomGroup.add(candle);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 8), flameMat);
-    flame.position.set(cx, 1.24, cz);
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.028, 0.09, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9a00, emissiveIntensity: 2 })
+    );
+    flame.position.set(cx, 1.48, cz);
     roomGroup.add(flame);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: flameGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    glow.scale.setScalar(0.35);
+    glow.position.set(cx, 1.5, cz);
+    roomGroup.add(glow);
+    partyFlames.push({ flame, glow, phase: i });
   }
-  const candleLight = new THREE.PointLight(0xffb060, 4, 5);
-  candleLight.position.set(0, 1.4, 2);
+  const candleLight = new THREE.PointLight(0xffb060, 8, 7);
+  candleLight.position.set(0, 1.55, 2);
   roomGroup.add(candleLight);
 
   /* الشرائط الملونة
@@ -456,7 +530,14 @@ function updateParty(t, dt) {
     c.position.y -= c.userData.speed * dt;
     c.rotation.z += dt * 1.5;
     c.rotation.x = Math.sin(t + c.userData.phase) * 0.5;
-    if (c.position.y < 0.05) c.position.y = 3.2;
+    if (c.position.y < 0.05) c.position.y = 4.2;
+  }
+  /* لهب الشموع يرتجف ويتوهج */
+  for (const f of partyFlames) {
+    const fl = 0.9 + Math.sin(t * 12 + f.phase * 2) * 0.1 + Math.sin(t * 23 + f.phase) * 0.05;
+    f.flame.scale.set(1, fl, 1);
+    f.glow.material.opacity = 0.7 + Math.sin(t * 15 + f.phase) * 0.25;
+    f.glow.scale.setScalar(0.3 + Math.sin(t * 9 + f.phase) * 0.05);
   }
 }
 
@@ -470,20 +551,14 @@ enterBtn.addEventListener('click', () => {
     player.rotation.y = 0;
     height = 0;
     vy = 0;
-    firstPerson = false;
-    viewBtn.classList.remove('active');
-    viewBtn.style.display = '';
-    player.visible = true;
-    showToast('رجعنا للعالم 🌍');
+    player.visible = false;
+    showToast('رجعنا للنفق 🌍');
   } else {
     insideRoom = true;
     player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 4.5);
     player.rotation.y = Math.PI;
     height = 0;
     vy = 0;
-    firstPerson = true;
-    viewBtn.classList.add('active');
-    viewBtn.style.display = 'none';
     player.visible = false;
     showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
   }
@@ -753,7 +828,7 @@ const crystals = [];
 const crystalGroup = new THREE.Group();
 scene.add(crystalGroup);
 
-for (let i = 0; i < 9; i++) {
+for (let i = 0; i < (ENABLE_CRYSTALS ? 9 : 0); i++) {
   const color = CRYSTAL_COLORS[i % CRYSTAL_COLORS.length];
   const g = new THREE.Group();
 
@@ -1196,15 +1271,8 @@ auraBtn.addEventListener('click', () => {
   }
 });
 
-/* منظور الشخص الأول */
-const viewBtn = document.getElementById('viewBtn');
-let firstPerson = false;
-viewBtn.addEventListener('click', () => {
-  firstPerson = !firstPerson;
-  viewBtn.classList.toggle('active', firstPerson);
-  player.visible = !firstPerson;
-  showToast(firstPerson ? '👁 منظور الشخص الأول' : '🎥 منظور الشخص الثالث', 1600);
-});
+/* منظور الشخص الأول فقط */
+let firstPerson = true;
 
 /* النظر باللمس في المنظور الأول */
 let lookPitch = 0;
