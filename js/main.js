@@ -21,6 +21,15 @@ const endTitle = document.getElementById('endTitle');
 const endText = document.getElementById('endText');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
+const toast = document.getElementById('toast');
+let toastTimer = 0;
+
+function showToast(msg, ms = 2800) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+}
 
 /* ==================== المشهد ==================== */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -445,17 +454,24 @@ function resetGame() {
 
 function startGame() {
   initAudio();
-  if (
-    window.matchMedia('(pointer: coarse)').matches &&
-    document.documentElement.requestFullscreen &&
-    !document.fullscreenElement
-  ) {
-    document.documentElement.requestFullscreen().catch(() => {});
+  /* على الهاتف: ملء الشاشة + قفل الوضع العمودي */
+  if (window.matchMedia('(pointer: coarse)').matches) {
+    const lockPortrait = () => {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('portrait').catch(() => {});
+      }
+    };
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().then(lockPortrait).catch(() => {});
+    } else {
+      lockPortrait();
+    }
   }
   overlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   resetGame();
   state.mode = 'playing';
+  showToast('🕹️ العصا للحركة • ⤴ زر القفز');
   beep(523, 0.1, 'triangle', 0.12);
   beep(784, 0.14, 'triangle', 0.12, 0.1);
 }
