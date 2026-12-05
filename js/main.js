@@ -48,6 +48,7 @@ scene.fog = new THREE.Fog(0x0b0620, 18, 46);
 
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
 const camOffset = new THREE.Vector3(0, 7.5, 11);
+const menuCamOffset = new THREE.Vector3(0, 5, 7);
 camera.position.set(0, 8, 12);
 
 scene.add(new THREE.AmbientLight(0x8a7bd8, 0.9));
@@ -1014,6 +1015,7 @@ function checkCollisions() {
 function updateCameraFraming() {
   const portrait = window.innerHeight > window.innerWidth;
   camOffset.set(0, portrait ? 10 : 7.5, portrait ? 14 : 11);
+  menuCamOffset.set(0, portrait ? 6 : 4.5, portrait ? 8.5 : 6.5);
 }
 
 window.addEventListener('resize', () => {
@@ -1106,7 +1108,8 @@ function animate() {
 
   updateParticles(dt);
 
-  const camTarget = new THREE.Vector3(player.position.x, camOffset.y + height * 0.35, player.position.z + camOffset.z);
+  const view = state.mode === 'menu' ? menuCamOffset : camOffset;
+  const camTarget = new THREE.Vector3(player.position.x, view.y + height * 0.35, player.position.z + view.z);
   camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
   camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
 
