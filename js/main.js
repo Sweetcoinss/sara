@@ -33,6 +33,7 @@ const soloBtn = document.getElementById('soloBtn');
 const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
+const guideEl = document.getElementById('guide');
 
 let toastTimer = 0;
 function showToast(msg, ms = 2800) {
@@ -129,13 +130,46 @@ const roomGroup = new THREE.Group();
 roomGroup.position.copy(ROOM_POS);
 scene.add(roomGroup);
 {
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide });
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.85 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffd9e8, roughness: 0.95, side: THREE.DoubleSide });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0xfff4e6, roughness: 0.95, side: THREE.DoubleSide });
+  const checkerTexture = (a, b) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = a;
+    x.fillRect(0, 0, 64, 64);
+    x.fillStyle = b;
+    x.fillRect(0, 0, 32, 32);
+    x.fillRect(32, 32, 32, 32);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(7, 7);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const floorMat = new THREE.MeshStandardMaterial({ map: checkerTexture('#ffffff', '#ffcfe0'), roughness: 0.85 });
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), floorMat);
   floor.rotation.x = -Math.PI / 2;
   roomGroup.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), wallMat);
+
+  /* سجادة في المنتصف */
+  const rug = new THREE.Mesh(
+    new THREE.CircleGeometry(2.4, 40),
+    new THREE.MeshStandardMaterial({ color: 0xff9ec8, roughness: 0.95 })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.01;
+  roomGroup.add(rug);
+  const rug2 = new THREE.Mesh(
+    new THREE.CircleGeometry(1.8, 40),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 })
+  );
+  rug2.rotation.x = -Math.PI / 2;
+  rug2.position.y = 0.02;
+  roomGroup.add(rug2);
+
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), ceilMat);
   ceil.rotation.x = Math.PI / 2;
   ceil.position.y = 4.2;
   roomGroup.add(ceil);
@@ -1100,6 +1134,7 @@ function beginPlay() {
   previews.visible = false;
   resetGame();
   state.mode = 'playing';
+  guideEl.classList.add('show');
   beep(523, 0.1, 'triangle', 0.12);
   beep(784, 0.14, 'triangle', 0.12, 0.1);
 }
@@ -1264,7 +1299,12 @@ function updateSara(dt, t) {
   player.position.z += vel.z * dt;
 
   const d = Math.hypot(player.position.x, player.position.z);
-  if (!insideRoom && d > WORLD_RADIUS) {
+  if (insideRoom) {
+    /* جدران الغرفة تصد اللاعب */
+    const lim = 6.6;
+    player.position.x = THREE.MathUtils.clamp(player.position.x, ROOM_POS.x - lim, ROOM_POS.x + lim);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, ROOM_POS.z - lim, ROOM_POS.z + lim);
+  } else if (d > WORLD_RADIUS) {
     player.position.x *= WORLD_RADIUS / d;
     player.position.z *= WORLD_RADIUS / d;
   }
@@ -1535,6 +1575,7 @@ function animate() {
     const doorDist = Math.hypot(player.position.x - doorTarget.x, player.position.z - doorTarget.z);
     enterBtn.classList.toggle('show', doorDist < ENTER_RADIUS);
     enterBtn.textContent = insideRoom ? 'خروج 🚪' : 'دخول 🚪';
+    if (insideRoom || doorDist < 9) guideEl.classList.remove('show');
 
     /* إعادة توليد الرموز */
     for (let i = respawnQueue.length - 1; i >= 0; i--) {
