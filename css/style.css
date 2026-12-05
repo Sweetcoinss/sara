@@ -177,6 +177,31 @@ body {
   box-shadow: 0 0 22px rgba(255, 140, 40, 0.95), 0 0 44px rgba(255, 90, 20, 0.5);
 }
 
+#viewBtn {
+  position: fixed;
+  bottom: calc(216px + env(safe-area-inset-bottom));
+  right: calc(32px + env(safe-area-inset-right));
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 15;
+  background: radial-gradient(circle at 35% 30%, rgba(200, 220, 255, 0.95), rgba(80, 90, 140, 0.95));
+  box-shadow: 0 4px 16px rgba(120, 140, 200, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  padding: 0;
+  touch-action: none;
+  font-family: inherit;
+}
+
+#viewBtn.active {
+  border-color: #fff;
+  box-shadow: 0 0 18px rgba(150, 180, 255, 0.9);
+}
+
 @media (max-height: 560px) {
   #joystick { width: 96px; height: 96px; }
   #stick { width: 44px; height: 44px; margin: -22px 0 0 -22px; }

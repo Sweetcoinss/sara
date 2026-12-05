@@ -48,36 +48,36 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0620);
-scene.fog = new THREE.Fog(0x0b0620, 18, 46);
+scene.background = new THREE.Color(0xffffff);
+scene.fog = new THREE.Fog(0xffffff, 18, 46);
 
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
 const camOffset = new THREE.Vector3(0, 7.5, 11);
 const menuCamOffset = new THREE.Vector3(0, 5, 7);
 camera.position.set(0, 8, 12);
 
-scene.add(new THREE.AmbientLight(0x8a7bd8, 0.9));
+scene.add(new THREE.AmbientLight(0xffffff, 1.0));
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
 dirLight.position.set(6, 14, 8);
 scene.add(dirLight);
-const purpleLight = new THREE.PointLight(0x7c4dff, 30, 40);
+const purpleLight = new THREE.PointLight(0xbfa8ff, 14, 40);
 purpleLight.position.set(-8, 5, -6);
 scene.add(purpleLight);
-const cyanLight = new THREE.PointLight(0x00e5ff, 25, 40);
+const cyanLight = new THREE.PointLight(0xa8ecff, 12, 40);
 cyanLight.position.set(9, 4, 7);
 scene.add(cyanLight);
 
 /* ==================== الأرضية ==================== */
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(21, 64),
-  new THREE.MeshStandardMaterial({ color: 0x140b2e, roughness: 0.85, metalness: 0.35 })
+  new THREE.MeshStandardMaterial({ color: 0xf2f2fa, roughness: 0.9, metalness: 0.05 })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
-const grid = new THREE.GridHelper(42, 42, 0x6a4dff, 0x2a1f55);
+const grid = new THREE.GridHelper(42, 42, 0xb9b9d6, 0xdedef0);
 grid.position.y = 0.02;
-grid.material.opacity = 0.5;
+grid.material.opacity = 0.6;
 grid.material.transparent = true;
 scene.add(grid);
 
@@ -98,6 +98,7 @@ const stars = new THREE.Points(
   starGeo,
   new THREE.PointsMaterial({ color: 0xb9a6ff, size: 0.18, transparent: true, opacity: 0.8 })
 );
+stars.visible = false;
 scene.add(stars);
 
 /* ==================== نصوص طائرة ==================== */
@@ -685,6 +686,16 @@ auraBtn.addEventListener('click', () => {
   }
 });
 
+/* منظور الشخص الأول */
+const viewBtn = document.getElementById('viewBtn');
+let firstPerson = false;
+viewBtn.addEventListener('click', () => {
+  firstPerson = !firstPerson;
+  viewBtn.classList.toggle('active', firstPerson);
+  player.visible = !firstPerson;
+  showToast(firstPerson ? '👁 منظور الشخص الأول' : '🎥 منظور الشخص الثالث', 1600);
+});
+
 /* ==================== HUD والحالة ==================== */
 function updateHUD() {
   scoreEl.textContent = String(state.score);
@@ -714,7 +725,7 @@ function resetGame() {
   player.position.set(0, 0, 0);
   player.rotation.y = 0;
   player.scale.set(1, 1, 1);
-  player.visible = true;
+  player.visible = !firstPerson;
   vel.set(0, 0, 0);
   vy = 0;
   height = 0;
@@ -756,7 +767,7 @@ function beginPlay() {
 
 function lose() {
   state.mode = 'lost';
-  player.visible = true;
+  player.visible = !firstPerson;
   auraGroup.visible = false;
   if (state.score > state.best) {
     state.best = state.score;
@@ -1202,8 +1213,8 @@ function animate() {
 
     if (state.invuln > 0) {
       state.invuln -= dt;
-      player.visible = Math.floor(t * 14) % 2 === 0;
-      if (state.invuln <= 0) player.visible = true;
+      player.visible = !firstPerson && Math.floor(t * 14) % 2 === 0;
+      if (state.invuln <= 0) player.visible = !firstPerson;
     }
   } else if (state.mode === 'menu') {
     for (const slot of Object.values(previewSlots)) {
@@ -1229,10 +1240,18 @@ function animate() {
 
   updateParticles(dt);
 
-  const view = state.mode === 'menu' ? menuCamOffset : camOffset;
-  const camTarget = new THREE.Vector3(player.position.x, view.y + height * 0.35, player.position.z + view.z);
-  camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
-  camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
+  if (firstPerson && state.mode === 'playing') {
+    const fx = Math.sin(player.rotation.y);
+    const fz = Math.cos(player.rotation.y);
+    const eye = new THREE.Vector3(player.position.x, player.position.y + 1.42, player.position.z);
+    camera.position.lerp(eye, 1 - Math.pow(0.0005, dt));
+    camera.lookAt(player.position.x + fx * 4, player.position.y + 1.25, player.position.z + fz * 4);
+  } else {
+    const view = state.mode === 'menu' ? menuCamOffset : camOffset;
+    const camTarget = new THREE.Vector3(player.position.x, view.y + height * 0.35, player.position.z + view.z);
+    camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
+    camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
+  }
 
   renderer.render(scene, camera);
 }
