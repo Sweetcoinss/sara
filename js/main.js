@@ -406,22 +406,33 @@ const partyFlames = [];
   banner.position.set(0, 3.8, -6.8);
   roomGroup.add(banner);
 
-  /* البالونات */
-  for (let i = 0; i < 8; i++) {
+  /* البالونات: حول الكعكة وعلى الجدران */
+  const balloonSpots = [];
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      balloonSpots.push([side * (1.15 + k * 0.4), 1.9 + k * 0.55, 2 - k * 0.3]);
+    }
+  }
+  for (let i = 0; i < 6; i++) balloonSpots.push([-5 + i * 2, 2.7 + (i % 2) * 0.5, -6.55]);
+  for (let i = 0; i < 3; i++) {
+    balloonSpots.push([-6.55, 2.3 + i * 0.55, -3 + i * 3]);
+    balloonSpots.push([6.55, 2.3 + i * 0.55, -3 + i * 3]);
+  }
+  balloonSpots.forEach(([x, y, z], i) => {
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.35, metalness: 0.1 });
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), mat);
+    const bMat = new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.35, metalness: 0.1 });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), bMat);
     b.scale.y = 1.25;
     g.add(b);
-    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.0, 4), stringMat);
-    string.position.y = -0.85;
+    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.9, 4), stringMat);
+    string.position.y = -0.75;
     g.add(string);
-    g.position.set(-5.5 + i * 1.5, 2.8 + (i % 3) * 0.35, -5 + (i % 2) * 10);
-    g.userData.baseY = g.position.y;
+    g.position.set(x, y, z);
+    g.userData.baseY = y;
     g.userData.phase = Math.random() * 6;
     roomGroup.add(g);
     partyBalloons.push(g);
-  }
+  });
 
   /* الطاولة والكيكة */
   const tableMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
@@ -536,6 +547,37 @@ const partyFlames = [];
     streamer.rotation.z = 0.25 + Math.random() * 0.3;
     roomGroup.add(streamer);
   }
+
+  /* أعلام معلقة (bunting) على الجدار الأمامي */
+  const flagGeo = new THREE.ConeGeometry(0.13, 0.26, 4);
+  for (let i = 0; i <= 12; i++) {
+    const p = i / 12;
+    const flag = new THREE.Mesh(
+      flagGeo,
+      new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.6 })
+    );
+    flag.rotation.x = Math.PI;
+    flag.position.set(-5 + p * 10, 3.9 - Math.sin(p * Math.PI) * 0.35, 6.85);
+    roomGroup.add(flag);
+  }
+  const ropeGeo = new THREE.BufferGeometry().setFromPoints(
+    Array.from({ length: 25 }, (_, i) => {
+      const p = i / 24;
+      return new THREE.Vector3(-5 + p * 10, 3.95 - Math.sin(p * Math.PI) * 0.35, 6.86);
+    })
+  );
+  roomGroup.add(new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: 0x9999aa })));
+
+  /* هدايا تحت الطاولة */
+  const giftColors = [0xff6ec0, 0x7ee8ff, 0xffd740];
+  giftColors.forEach((gc, i) => {
+    const size = 0.28 + i * 0.08;
+    const gx = -1.1 + i * 1.1;
+    roomGroup.add(gBox(size, size, size, new THREE.MeshStandardMaterial({ color: gc, roughness: 0.5 }), gx, size / 2, 2.75));
+    const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    roomGroup.add(gBox(size + 0.02, 0.05, 0.05, ribbonMat, gx, size / 2, 2.75));
+    roomGroup.add(gBox(0.05, size + 0.02, 0.05, ribbonMat, gx, size / 2, 2.75));
+  });
 
   /* قصاصات ملوّنة متطايرة */
   for (let i = 0; i < 26; i++) {
