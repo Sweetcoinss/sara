@@ -234,6 +234,7 @@ const sara = new THREE.Group();
   ring.position.y = 0.06;
   sara.add(ring);
   sara.userData.ring = ring;
+  sara.userData.parts = { head, armL, armR, legL, legR };
 }
 scene.add(sara);
 
@@ -464,6 +465,9 @@ let height = 0;
 let onGround = true;
 let jumpQueued = 0;
 let jumpSquash = 0;
+let walkPhase = 0;
+let giggleTimer = 3;
+let giggleTime = 0;
 
 function updateHUD() {
   scoreEl.textContent = `${state.score} / ${TOTAL_CRYSTALS}`;
@@ -499,6 +503,9 @@ function resetGame() {
   onGround = true;
   jumpQueued = 0;
   jumpSquash = 0;
+  walkPhase = 0;
+  giggleTimer = 3;
+  giggleTime = 0;
   updateHUD();
 }
 
@@ -555,7 +562,7 @@ function dampAngle(current, target, lambda, dt) {
   return current + diff * (1 - Math.exp(-lambda * dt));
 }
 
-function updateSara(dt) {
+function updateSara(dt, t) {
   let x = joy.x;
   let z = joy.y;
   if (keys['w'] || keys['arrowup']) z -= 1;
@@ -606,6 +613,7 @@ function updateSara(dt) {
       dustBurst();
       vibrate(15);
       beep(120, 0.08, 'sine', 0.08);
+      giggleTimer = 0.4;
     }
     height = 0;
     vy = 0;
@@ -621,6 +629,71 @@ function updateSara(dt) {
       : 0;
   sara.position.y = height + bob;
 
+  /* ===== أنيميشن الأطراف: مشي / قفز / ضحكة ===== */
+  const parts = sara.userData.parts;
+  const speed = Math.hypot(vel.x, vel.z);
+  let giggleFactor = 0;
+
+  if (!onGround) {
+    /* وضعية القفز: أذرع مرفوعة ورجلين مطويتين */
+    parts.armL.rotation.z = 2.3;
+    parts.armR.rotation.z = -2.3;
+    parts.armL.rotation.x = 0;
+    parts.armR.rotation.x = 0;
+    parts.legL.rotation.x = 0.4;
+    parts.legR.rotation.x = -0.3;
+    parts.head.rotation.z = 0;
+    parts.head.rotation.x = 0;
+  } else if (speed > 0.6) {
+    /* المشي: أرجل تتبادل وأذرع تتأرجح */
+    walkPhase += dt * (5 + speed * 1.8);
+    const amp = Math.min(1, speed / SPEED) * 0.7;
+    const swing = Math.sin(walkPhase) * amp;
+    parts.legL.rotation.x = swing;
+    parts.legR.rotation.x = -swing;
+    parts.armL.rotation.x = -swing * 0.75;
+    parts.armR.rotation.x = swing * 0.75;
+    parts.armL.rotation.z = 0.08;
+    parts.armR.rotation.z = -0.08;
+    parts.head.rotation.z = Math.sin(walkPhase * 2) * 0.05;
+    parts.head.rotation.x = 0;
+  } else {
+    /* الوقوف: تنفس + ضحكة كيوت كل فترة */
+    giggleTimer -= dt;
+    if (giggleTimer <= 0) {
+      giggleTimer = 4.5;
+      giggleTime = 0.9;
+      beep(900, 0.07, 'triangle', 0.07);
+      beep(1200, 0.07, 'triangle', 0.07, 0.09);
+      beep(1000, 0.09, 'triangle', 0.06, 0.18);
+      beep(1300, 0.08, 'triangle', 0.05, 0.28);
+      burst(new THREE.Vector3(sara.position.x, 1.3, sara.position.z), 0xff6ec0, 8);
+    }
+    if (giggleTime > 0) {
+      giggleTime -= dt;
+      const p = Math.sin((0.9 - giggleTime) * 24);
+      giggleFactor = Math.max(0, p);
+      parts.head.rotation.z = p * 0.14;
+      parts.head.rotation.x = -0.1 + p * 0.06;
+      parts.armL.rotation.z = 0.6 + giggleFactor * 0.4;
+      parts.armR.rotation.z = -0.6 - giggleFactor * 0.4;
+      parts.armL.rotation.x = 0;
+      parts.armR.rotation.x = 0;
+      parts.legL.rotation.x = 0;
+      parts.legR.rotation.x = 0;
+    } else {
+      const breathe = Math.sin(t * 2) * 0.04;
+      parts.head.rotation.z = Math.sin(t * 1.3) * 0.03;
+      parts.head.rotation.x = 0;
+      parts.armL.rotation.x = breathe;
+      parts.armR.rotation.x = -breathe;
+      parts.armL.rotation.z = 0.06;
+      parts.armR.rotation.z = -0.06;
+      parts.legL.rotation.x = 0;
+      parts.legR.rotation.x = 0;
+    }
+  }
+
   /* تمطيط وانضغاط */
   jumpSquash = Math.max(0, jumpSquash - dt);
   let stretch = 0;
@@ -631,6 +704,10 @@ function updateSara(dt) {
     const p = jumpSquash / 0.18;
     sy = 1 - 0.25 * p;
     sx = 1 + 0.2 * p;
+  }
+  if (giggleFactor > 0) {
+    sy *= 1 + giggleFactor * 0.08;
+    sx *= 1 - giggleFactor * 0.04;
   }
   sara.scale.set(sx, sy, sx);
 }
@@ -728,7 +805,7 @@ function animate() {
 
   if (state.mode === 'playing') {
     state.time += dt;
-    updateSara(dt);
+    updateSara(dt, t);
     updateBugs(dt);
     checkCollisions();
     if (state.invuln > 0) {
