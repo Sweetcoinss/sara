@@ -1725,7 +1725,8 @@ function resetGame() {
   });
   bugs.forEach(placeBug);
   player.position.set(0, 0, 0);
-  player.rotation.y = 0;
+  player.rotation.y = Math.PI; /* يواجه الباب مباشرة */
+  lookPitch = 0;
   player.scale.set(1, 1, 1);
   player.visible = !firstPerson;
   vel.set(0, 0, 0);
