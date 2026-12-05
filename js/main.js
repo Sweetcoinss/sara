@@ -1147,15 +1147,15 @@ function resetGame() {
 function beginPlay() {
   initAudio();
   if (window.matchMedia('(pointer: coarse)').matches) {
-    const lockPortrait = () => {
+    const lockLandscape = () => {
       if (screen.orientation && screen.orientation.lock) {
-        screen.orientation.lock('portrait').catch(() => {});
+        screen.orientation.lock('landscape').catch(() => {});
       }
     };
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().then(lockPortrait).catch(() => {});
+      document.documentElement.requestFullscreen().then(lockLandscape).catch(() => {});
     } else {
-      lockPortrait();
+      lockLandscape();
     }
   }
   overlay.classList.add('hidden');
@@ -1197,7 +1197,7 @@ const rotateOverlay = document.getElementById('rotateOverlay');
 rotateBtn.addEventListener('click', () => {
   rotateOverlay.classList.add('dismissed');
   initAudio();
-  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {});
+  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
   if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(() => {});
   }

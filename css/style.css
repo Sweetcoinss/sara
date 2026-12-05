@@ -376,12 +376,18 @@ body {
   position: fixed;
   inset: 0;
   z-index: 40;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   background: #0b0620;
   text-align: center;
   padding: 24px;
+}
+
+@media (orientation: portrait) {
+  #rotateOverlay {
+    display: flex;
+  }
 }
 
 .rotate-card {
