@@ -936,14 +936,24 @@ function updateParty(t, dt) {
 const enterBtn = document.getElementById('enterBtn');
 
 enterBtn.addEventListener('click', () => {
-  if (state.mode !== 'playing' || insideRoom) return;
-  insideRoom = true;
-  player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 4.5);
-  player.rotation.y = Math.PI;
-  height = 0;
-  vy = 0;
-  player.visible = false;
-  showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
+  if (state.mode !== 'playing') return;
+  if (insideRoom) {
+    insideRoom = false;
+    player.position.set(0, 0, -4.0);
+    player.rotation.y = 0;
+    height = 0;
+    vy = 0;
+    player.visible = false;
+    showToast('رجعنا للنفق 🌍');
+  } else {
+    insideRoom = true;
+    player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 4.5);
+    player.rotation.y = Math.PI;
+    height = 0;
+    vy = 0;
+    player.visible = false;
+    showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
+  }
   enterBtn.classList.remove('show');
 });
 
@@ -2254,8 +2264,8 @@ function animate() {
     /* باب المعرض */
     const doorTarget = insideRoom ? new THREE.Vector3(ROOM_POS.x, 0, ROOM_POS.z + 6.8) : outerDoor.position;
     const doorDist = Math.hypot(player.position.x - doorTarget.x, player.position.z - doorTarget.z);
-    enterBtn.classList.toggle('show', !insideRoom && doorDist < ENTER_RADIUS);
-    enterBtn.textContent = 'دخول 🚪';
+    enterBtn.classList.toggle('show', doorDist < ENTER_RADIUS);
+    enterBtn.textContent = insideRoom ? 'خروج 🚪' : 'دخول 🚪';
     if (insideRoom || doorDist < 9) guideEl.classList.remove('show');
 
     /* إعادة توليد الرموز */
