@@ -202,6 +202,32 @@ body {
   box-shadow: 0 0 18px rgba(150, 180, 255, 0.9);
 }
 
+#enterBtn {
+  position: fixed;
+  bottom: calc(200px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  padding: 12px 34px;
+  font-size: 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #b388ff, #7ee8ff);
+  color: #12052e;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 6px 28px rgba(140, 100, 255, 0.6);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0.2s;
+  font-family: inherit;
+  font-weight: 900;
+  min-height: auto;
+}
+
+#enterBtn.show {
+  opacity: 1;
+  visibility: visible;
+}
+
 @media (max-height: 560px) {
   #joystick { width: 96px; height: 96px; }
   #stick { width: 44px; height: 44px; margin: -22px 0 0 -22px; }

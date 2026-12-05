@@ -7,6 +7,7 @@ import { Network, checkServer } from './net.js';
 /* ==================== إعدادات اللعبة ==================== */
 const WORLD_RADIUS = 17;
 const MAX_HEARTS = 5;
+const ENABLE_MONSTERS = false;
 const SPEED = 7;
 const GRAVITY = -26;
 const JUMP_VELOCITY = 9.5;
@@ -75,12 +76,6 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
-const grid = new THREE.GridHelper(42, 42, 0xb9b9d6, 0xdedef0);
-grid.position.y = 0.02;
-grid.material.opacity = 0.6;
-grid.material.transparent = true;
-scene.add(grid);
-
 /* ==================== النجوم ==================== */
 const starGeo = new THREE.BufferGeometry();
 const starCount = 350;
@@ -100,6 +95,117 @@ const stars = new THREE.Points(
 );
 stars.visible = false;
 scene.add(stars);
+
+/* ==================== باب المعرض وغرفة الصور ==================== */
+const ROOM_POS = new THREE.Vector3(60, 0, 60);
+const ENTER_RADIUS = 1.8;
+let insideRoom = false;
+
+const gBox = (w, h, d, m, x = 0, y = 0, z = 0) => {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  b.position.set(x, y, z);
+  return b;
+};
+
+const outerDoor = new THREE.Group();
+outerDoor.position.set(0, 0, -6);
+scene.add(outerDoor);
+{
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x7a5cff, roughness: 0.5 });
+  const panelMat = new THREE.MeshStandardMaterial({ color: 0x2a1b44, roughness: 0.6 });
+  const knobMat = new THREE.MeshStandardMaterial({ color: 0xffd740, metalness: 0.8, roughness: 0.3 });
+  outerDoor.add(gBox(1.8, 2.7, 0.24, frameMat, 0, 1.35, 0));
+  outerDoor.add(gBox(1.45, 2.4, 0.12, panelMat, 0, 1.25, 0.1));
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), knobMat);
+  knob.position.set(0.5, 1.15, 0.2);
+  outerDoor.add(knob);
+  const sign = makeTextSprite('🖼️ المعرض', '#7a5cff', 0.5);
+  sign.position.y = 3.1;
+  outerDoor.add(sign);
+}
+
+/* الغرفة البيضاء */
+const roomGroup = new THREE.Group();
+roomGroup.position.copy(ROOM_POS);
+scene.add(roomGroup);
+{
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.85 });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  roomGroup.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), wallMat);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = 3.4;
+  roomGroup.add(ceil);
+
+  const wall = (x, z, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(10, 3.4), wallMat);
+    m.position.set(x, 1.7, z);
+    m.rotation.y = ry;
+    roomGroup.add(m);
+  };
+  wall(0, -5, 0);
+  wall(0, 5, Math.PI);
+  wall(-5, 0, Math.PI / 2);
+  wall(5, 0, -Math.PI / 2);
+
+  const roomLight = new THREE.PointLight(0xfff6e8, 25, 15);
+  roomLight.position.set(0, 3.1, 0);
+  roomGroup.add(roomLight);
+  const roomLight2 = new THREE.PointLight(0xffd9ec, 10, 11);
+  roomLight2.position.set(-3, 2.6, -2);
+  roomGroup.add(roomLight2);
+
+  const texLoader = new THREE.TextureLoader();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.55 });
+
+  function addFrame(url, x, size) {
+    const tex = texLoader.load(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.Group();
+    g.position.set(x, 1.9, -4.9);
+    g.add(gBox(size + 0.22, size + 0.22, 0.1, frameMat));
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex }));
+    pic.position.z = 0.06;
+    g.add(pic);
+    roomGroup.add(g);
+    const caption = makeTextSprite('🎂 سارة', '#b06ab3', 0.32);
+    caption.position.set(x, 0.5, -4.85);
+    roomGroup.add(caption);
+  }
+  addFrame('assets/gallery/sarah-birthday-1.png', -2.2, 2.1);
+  addFrame('assets/gallery/sarah-birthday-2.png', 2.2, 2.1);
+}
+
+const enterBtn = document.getElementById('enterBtn');
+
+enterBtn.addEventListener('click', () => {
+  if (state.mode !== 'playing') return;
+  if (insideRoom) {
+    insideRoom = false;
+    player.position.set(0, 0, -4.0);
+    player.rotation.y = 0;
+    height = 0;
+    vy = 0;
+    firstPerson = false;
+    viewBtn.classList.remove('active');
+    player.visible = true;
+    showToast('رجعنا للعالم 🌍');
+  } else {
+    insideRoom = true;
+    player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 2.5);
+    player.rotation.y = Math.PI;
+    height = 0;
+    vy = 0;
+    firstPerson = true;
+    viewBtn.classList.add('active');
+    player.visible = false;
+    showToast('مرحباً في معرض الصور 🖼️');
+  }
+  enterBtn.classList.remove('show');
+});
 
 /* ==================== نصوص طائرة ==================== */
 function makeTextSprite(text, color = '#9ae6ff', size = 0.9) {
@@ -386,7 +492,7 @@ const bugs = [];
 const bugGroup = new THREE.Group();
 scene.add(bugGroup);
 
-for (let i = 0; i < 5; i++) {
+for (let i = 0; i < (ENABLE_MONSTERS ? 5 : 0); i++) {
   const g = new THREE.Group();
 
   const bodyMat = new THREE.MeshStandardMaterial({
@@ -737,6 +843,7 @@ function resetGame() {
   giggleTime = 0;
   auraOn = false;
   auraBtn.classList.remove('active');
+  insideRoom = false;
   updateHUD();
 }
 
@@ -908,7 +1015,15 @@ function updateSara(dt, t) {
     z /= len;
   }
 
-  const target = new THREE.Vector3(x, 0, z).multiplyScalar(SPEED);
+  let target;
+  if (firstPerson) {
+    /* منظور أول: يمين/يسار يدوّر، فوق/تحت يتقدم/يتراجع */
+    player.rotation.y -= x * dt * 2.8;
+    const fwd = -z;
+    target = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)).multiplyScalar(SPEED * fwd);
+  } else {
+    target = new THREE.Vector3(x, 0, z).multiplyScalar(SPEED);
+  }
   const k = Math.min(1, dt * 12);
   vel.x += (target.x - vel.x) * k;
   vel.z += (target.z - vel.z) * k;
@@ -917,12 +1032,12 @@ function updateSara(dt, t) {
   player.position.z += vel.z * dt;
 
   const d = Math.hypot(player.position.x, player.position.z);
-  if (d > WORLD_RADIUS) {
+  if (!insideRoom && d > WORLD_RADIUS) {
     player.position.x *= WORLD_RADIUS / d;
     player.position.z *= WORLD_RADIUS / d;
   }
 
-  if (vel.lengthSq() > 0.05) {
+  if (!firstPerson && vel.lengthSq() > 0.05) {
     player.rotation.y = dampAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 14, dt);
   }
 
@@ -1182,6 +1297,12 @@ function animate() {
     updateBugs(dt);
     checkCollisions();
     updateAura(t);
+
+    /* باب المعرض */
+    const doorTarget = insideRoom ? new THREE.Vector3(ROOM_POS.x, 0, ROOM_POS.z + 4.6) : outerDoor.position;
+    const doorDist = Math.hypot(player.position.x - doorTarget.x, player.position.z - doorTarget.z);
+    enterBtn.classList.toggle('show', doorDist < ENTER_RADIUS);
+    enterBtn.textContent = insideRoom ? 'خروج 🚪' : 'دخول 🚪';
 
     /* إعادة توليد الرموز */
     for (let i = respawnQueue.length - 1; i >= 0; i--) {
