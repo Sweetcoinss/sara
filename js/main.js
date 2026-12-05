@@ -1461,13 +1461,13 @@ function updateSara(dt, t) {
   if (firstPerson) {
     const fwd = -z;
     target = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)).multiplyScalar(SPEED * fwd);
-    const right = new THREE.Vector3(Math.cos(player.rotation.y), 0, -Math.sin(player.rotation.y));
+    const right = new THREE.Vector3(-Math.cos(player.rotation.y), 0, Math.sin(player.rotation.y));
     target.addScaledVector(right, x * SPEED);
   } else {
     /* حركة نسبةً لاتجاه الكاميرا (الطريقة القياسية) */
     const camYaw = Math.atan2(player.position.x - camera.position.x, player.position.z - camera.position.z);
-    const wx = Math.sin(camYaw) * -z + Math.cos(camYaw) * x;
-    const wz = Math.cos(camYaw) * -z - Math.sin(camYaw) * x;
+    const wx = Math.sin(camYaw) * -z - Math.cos(camYaw) * x;
+    const wz = Math.cos(camYaw) * -z + Math.sin(camYaw) * x;
     target = new THREE.Vector3(wx, 0, wz).multiplyScalar(SPEED);
   }
   const k = Math.min(1, dt * 12);
