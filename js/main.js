@@ -1322,6 +1322,18 @@ startBtn.addEventListener('click', () => {
   overlay.classList.add('hidden');
   charOverlay.classList.remove('hidden');
 });
+
+/* زر قلب الهاتف */
+const rotateBtn = document.getElementById('rotateBtn');
+const rotateOverlay = document.getElementById('rotateOverlay');
+rotateBtn.addEventListener('click', () => {
+  rotateOverlay.classList.add('dismissed');
+  initAudio();
+  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+  if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+});
 restartBtn.addEventListener('click', beginPlay);
 
 /* اختيار الشخصية */
