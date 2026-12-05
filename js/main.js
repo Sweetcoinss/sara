@@ -179,6 +179,110 @@ scene.add(roomGroup);
   addFrame('assets/gallery/sarah-birthday-2.png', 2.2, 2.1);
 }
 
+/* ==================== زينة عيد الميلاد ==================== */
+const partyBalloons = [];
+const partyConfetti = [];
+{
+  const balloonColors = [0xff6ec0, 0xffd740, 0x7ee8ff, 0xb388ff, 0x69f0ae];
+  const stringMat = new THREE.MeshBasicMaterial({ color: 0x9999aa });
+
+  /* البانر */
+  const banner = makeTextSprite('🎉 عيد ميلاد سعيد 🎂', '#ff6ec0', 0.62);
+  banner.position.set(0, 3.05, -4.85);
+  roomGroup.add(banner);
+
+  /* البالونات */
+  for (let i = 0; i < 8; i++) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.35, metalness: 0.1 });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), mat);
+    b.scale.y = 1.25;
+    g.add(b);
+    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.0, 4), stringMat);
+    string.position.y = -0.85;
+    g.add(string);
+    g.position.set(-4 + i * 1.1, 2.3 + (i % 3) * 0.3, -3.5 + (i % 2) * 6.5);
+    g.userData.baseY = g.position.y;
+    g.userData.phase = Math.random() * 6;
+    roomGroup.add(g);
+    partyBalloons.push(g);
+  }
+
+  /* الطاولة والكيكة */
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+  const table = gBox(1.7, 0.75, 1.0, tableMat, 0, 0.375, 2);
+  roomGroup.add(table);
+  roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, -0.7, 0.375, 1.6));
+  roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, 0.7, 0.375, 1.6));
+
+  const cakeBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.46, 0.22, 24),
+    new THREE.MeshStandardMaterial({ color: 0xffc1dd, roughness: 0.7 })
+  );
+  cakeBase.position.set(0, 0.86, 2);
+  roomGroup.add(cakeBase);
+  const frosting = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.44, 0.42, 0.08, 24),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
+  );
+  frosting.position.set(0, 0.99, 2);
+  roomGroup.add(frosting);
+
+  const candleMat = new THREE.MeshStandardMaterial({ color: 0x7ee8ff, roughness: 0.6 });
+  const flameMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff8a00, emissiveIntensity: 1 });
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const cx = Math.cos(a) * 0.22;
+    const cz = 2 + Math.sin(a) * 0.22;
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 8), candleMat);
+    candle.position.set(cx, 1.11, cz);
+    roomGroup.add(candle);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 8), flameMat);
+    flame.position.set(cx, 1.24, cz);
+    roomGroup.add(flame);
+  }
+  const candleLight = new THREE.PointLight(0xffb060, 4, 5);
+  candleLight.position.set(0, 1.4, 2);
+  roomGroup.add(candleLight);
+
+  /* الشرائط الملونة
+ */
+  for (let i = 0; i < 4; i++) {
+    const streamer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.02, 1.6, 6),
+      new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.6 })
+    );
+    streamer.position.set(-3.5 + i * 2.3, 2.6, -4.7);
+    streamer.rotation.z = 0.25 + Math.random() * 0.3;
+    roomGroup.add(streamer);
+  }
+
+  /* قصاصات ملوّنة متطايرة */
+  for (let i = 0; i < 26; i++) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.06, 0.09),
+      new THREE.MeshBasicMaterial({ color: balloonColors[i % balloonColors.length], side: THREE.DoubleSide })
+    );
+    m.position.set((Math.random() - 0.5) * 8, Math.random() * 3, (Math.random() - 0.5) * 8);
+    m.userData = { speed: 0.15 + Math.random() * 0.25, phase: Math.random() * 6 };
+    roomGroup.add(m);
+    partyConfetti.push(m);
+  }
+}
+
+function updateParty(t, dt) {
+  for (const b of partyBalloons) {
+    b.position.y = b.userData.baseY + Math.sin(t * 1.2 + b.userData.phase) * 0.08;
+    b.rotation.z = Math.sin(t * 0.8 + b.userData.phase) * 0.05;
+  }
+  for (const c of partyConfetti) {
+    c.position.y -= c.userData.speed * dt;
+    c.rotation.z += dt * 1.5;
+    c.rotation.x = Math.sin(t + c.userData.phase) * 0.5;
+    if (c.position.y < 0.05) c.position.y = 3.2;
+  }
+}
+
 const enterBtn = document.getElementById('enterBtn');
 
 enterBtn.addEventListener('click', () => {
@@ -191,6 +295,7 @@ enterBtn.addEventListener('click', () => {
     vy = 0;
     firstPerson = false;
     viewBtn.classList.remove('active');
+    viewBtn.style.display = '';
     player.visible = true;
     showToast('رجعنا للعالم 🌍');
   } else {
@@ -201,8 +306,9 @@ enterBtn.addEventListener('click', () => {
     vy = 0;
     firstPerson = true;
     viewBtn.classList.add('active');
+    viewBtn.style.display = 'none';
     player.visible = false;
-    showToast('مرحباً في معرض الصور 🖼️');
+    showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
   }
   enterBtn.classList.remove('show');
 });
@@ -802,6 +908,32 @@ viewBtn.addEventListener('click', () => {
   showToast(firstPerson ? '👁 منظور الشخص الأول' : '🎥 منظور الشخص الثالث', 1600);
 });
 
+/* النظر باللمس في المنظور الأول */
+let lookPitch = 0;
+let lookPointer = null;
+let lookX = 0;
+let lookY = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!firstPerson) return;
+  lookPointer = e.pointerId;
+  lookX = e.clientX;
+  lookY = e.clientY;
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!firstPerson || e.pointerId !== lookPointer) return;
+  const dx = e.clientX - lookX;
+  const dy = e.clientY - lookY;
+  lookX = e.clientX;
+  lookY = e.clientY;
+  player.rotation.y -= dx * 0.005;
+  lookPitch = THREE.MathUtils.clamp(lookPitch - dy * 0.004, -0.6, 0.6);
+});
+const endLook = (e) => {
+  if (e.pointerId === lookPointer) lookPointer = null;
+};
+canvas.addEventListener('pointerup', endLook);
+canvas.addEventListener('pointercancel', endLook);
+
 /* ==================== HUD والحالة ==================== */
 function updateHUD() {
   scoreEl.textContent = String(state.score);
@@ -1360,13 +1492,16 @@ function animate() {
   player.userData.ring.rotation.z += dt * 2;
 
   updateParticles(dt);
+  updateParty(t, dt);
 
   if (firstPerson && state.mode === 'playing') {
-    const fx = Math.sin(player.rotation.y);
-    const fz = Math.cos(player.rotation.y);
+    const cp = Math.cos(lookPitch);
+    const fx = Math.sin(player.rotation.y) * cp;
+    const fz = Math.cos(player.rotation.y) * cp;
+    const fy = Math.sin(lookPitch);
     const eye = new THREE.Vector3(player.position.x, player.position.y + 1.42, player.position.z);
     camera.position.lerp(eye, 1 - Math.pow(0.0005, dt));
-    camera.lookAt(player.position.x + fx * 4, player.position.y + 1.25, player.position.z + fz * 4);
+    camera.lookAt(player.position.x + fx * 4, player.position.y + 1.42 + fy * 4, player.position.z + fz * 4);
   } else {
     const view = state.mode === 'menu' ? menuCamOffset : camOffset;
     const camTarget = new THREE.Vector3(player.position.x, view.y + height * 0.35, player.position.z + view.z);
