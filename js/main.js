@@ -151,6 +151,7 @@ function applyCharacter(kind) {
   else model = kind === 'boy' ? buildBoy() : buildGirl();
   player.add(model);
   player.userData.parts = model.userData.parts || null;
+  player.userData.model = model;
   auraKind = kind === 'boy' || kind === 'inuyasha' ? 'fire' : 'love';
   auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
   auraBtn.classList.toggle('fire', auraKind === 'fire');
@@ -181,6 +182,7 @@ new GLTFLoader().load(
     const size = box.getSize(new THREE.Vector3());
     const s = 1.6 / Math.max(size.y, 0.001);
     model.scale.setScalar(s);
+    model.userData.baseScale = s;
     box.setFromObject(model);
     model.position.y -= box.min.y;
     const center = box.getCenter(new THREE.Vector3());
@@ -823,6 +825,27 @@ function updateSara(dt, t) {
         parts.armR.rotation.z = -0.06;
         parts.legL.rotation.x = 0;
         parts.legR.rotation.x = 0;
+      }
+    }
+  } else {
+    /* مجسم GLB ثابت: أنيميشن مشي إجرائي (نطة + تمايل + ميل) */
+    const model = player.userData.model;
+    if (model) {
+      const bs = model.userData.baseScale || 1;
+      if (!onGround) {
+        model.rotation.x = -0.15;
+        model.rotation.z = 0;
+      } else if (speed > 0.6) {
+        walkPhase += dt * (7 + speed * 2);
+        const hop = Math.abs(Math.sin(walkPhase));
+        player.position.y += hop * 0.12;
+        model.rotation.x = -0.1 * Math.min(1, speed / SPEED);
+        model.rotation.z = Math.sin(walkPhase) * 0.12;
+        model.scale.set(bs * (1 + hop * 0.03), bs * (1 - hop * 0.05), bs * (1 + hop * 0.03));
+      } else {
+        model.rotation.x = 0;
+        model.rotation.z = Math.sin(t * 1.3) * 0.02;
+        model.scale.set(bs, bs * (1 + Math.sin(t * 2) * 0.01), bs);
       }
     }
   }
