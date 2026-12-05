@@ -686,10 +686,12 @@ async function loadServers() {
   const params = new URLSearchParams(location.search);
   const custom = params.get('server');
   if (custom) {
+    const base = custom.replace(/^wss?:\/\//, '').replace(/\/ws\/?$/, '');
+    const secure = location.protocol === 'https:' ? 'https' : 'http';
     servers.unshift({
       name: 'سيرفر الرابط',
       url: custom,
-      status: custom.replace(/^ws/, 'http').replace(/\/ws$/, '') + '/status',
+      status: `${secure}://${base}/status`,
     });
   }
   /* نفس السيرفر إذا كانت الصفحة مفتوحة منه (محلياً أو عبر نفق) */
