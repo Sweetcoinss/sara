@@ -1,0 +1,21 @@
+{
+  "name": "مغامرة سارة في عالم البرمجة",
+  "short_name": "سارة",
+  "description": "لعبة ثلاثية الأبعاد خفيفة للهاتف: اجمعي رموز البرمجة وتجنّبي الأخطاء!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0620",
+  "theme_color": "#0b0620",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

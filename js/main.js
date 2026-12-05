@@ -189,6 +189,11 @@ window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase()] = false;
 });
 
+/* منع قائمة الضغط الطويل على الهاتف */
+if (window.matchMedia('(pointer: coarse)').matches) {
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
 /* زر القفز على الهاتف */
 const jumpBtn = document.getElementById('jumpBtn');
 jumpBtn.addEventListener('pointerdown', (e) => {
@@ -440,6 +445,13 @@ function resetGame() {
 
 function startGame() {
   initAudio();
+  if (
+    window.matchMedia('(pointer: coarse)').matches &&
+    document.documentElement.requestFullscreen &&
+    !document.fullscreenElement
+  ) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
   overlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   resetGame();

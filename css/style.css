@@ -86,7 +86,6 @@ body {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   z-index: 15;
-  display: none;
   touch-action: none;
 }
 
@@ -114,7 +113,7 @@ body {
   border-radius: 50%;
   font-size: 36px;
   line-height: 1;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   z-index: 15;
@@ -128,13 +127,24 @@ body {
   transform: scale(0.92);
 }
 
-@media (pointer: coarse) {
+@media (max-height: 560px) {
   #joystick {
-    display: block;
+    width: 96px;
+    height: 96px;
+  }
+  #stick {
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
   }
   #jumpBtn {
-    display: flex;
+    width: 66px;
+    height: 66px;
+    font-size: 28px;
   }
+}
+
+@media (pointer: coarse) {
   #hint {
     display: none;
   }
@@ -193,25 +203,22 @@ body {
 
 .controls {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
-  color: #a795df;
   margin-bottom: clamp(18px, 4vw, 26px);
-  font-size: clamp(13px, 3.6vw, 15px);
 }
 
-kbd {
-  display: inline-block;
-  min-width: 32px;
-  padding: 3px 8px;
-  margin: 0 2px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(180, 150, 255, 0.4);
-  border-bottom-width: 3px;
-  border-radius: 8px;
-  color: #e6dcff;
-  font-family: inherit;
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(180, 150, 255, 0.25);
+  color: #cfc3f5;
+  font-size: clamp(13px, 3.6vw, 15px);
   font-weight: 700;
 }
 
@@ -233,6 +240,13 @@ button {
 button:hover {
   transform: translateY(-2px) scale(1.03);
   box-shadow: 0 12px 40px rgba(120, 80, 255, 0.7);
+}
+
+@media (hover: none) {
+  button:hover {
+    transform: none;
+    box-shadow: 0 8px 30px rgba(120, 80, 255, 0.5);
+  }
 }
 
 button:active {
