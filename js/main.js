@@ -141,7 +141,7 @@ player.userData.ring = ring;
 
 let selectedChar = 'girl';
 let auraKind = 'love';
-let inuyashaModel = null;
+const glbModels = {};
 
 function applyCharacter(kind) {
   selectedChar = kind;
@@ -149,7 +149,7 @@ function applyCharacter(kind) {
     if (child !== ring) player.remove(child);
   }
   let model;
-  if (kind === 'inuyasha' && inuyashaModel) model = skeletonClone(inuyashaModel);
+  if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
   else model = kind === 'boy' ? buildBoy() : buildGirl();
   player.add(model);
   player.userData.parts = model.userData.parts || null;
@@ -160,21 +160,29 @@ function applyCharacter(kind) {
   auraKind = kind === 'boy' || kind === 'inuyasha' ? 'fire' : 'love';
   auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
   auraBtn.classList.toggle('fire', auraKind === 'fire');
-  previewGirl.scale.setScalar(kind === 'girl' ? 1.15 : 1);
-  previewBoy.scale.setScalar(kind === 'boy' ? 1.15 : 1);
-  previewInu.scale.setScalar(kind === 'inuyasha' ? 1.15 : 1);
+  for (const [k, slot] of Object.entries(previewSlots)) {
+    slot.scale.setScalar(k === kind ? 1.15 : 1);
+  }
 }
 
 /* ==================== معاينة الشخصيات في القائمة ==================== */
 const previews = new THREE.Group();
 scene.add(previews);
-const previewGirl = buildGirl();
-previewGirl.position.set(1.9, 0, 0.4);
-const previewBoy = buildBoy();
-previewBoy.position.set(0, 0, 0.4);
-const previewInu = new THREE.Group();
-previewInu.position.set(-1.9, 0, 0.4);
-previews.add(previewGirl, previewBoy, previewInu);
+
+function makePreviewSlot(x, fallback) {
+  const slot = new THREE.Group();
+  slot.position.set(x, 0, 0.4);
+  if (fallback) slot.add(fallback);
+  previews.add(slot);
+  return slot;
+}
+
+const previewSlots = {
+  girl: makePreviewSlot(1.9, buildGirl()),
+  boy: makePreviewSlot(0, buildBoy()),
+  inuyasha: makePreviewSlot(-1.9, null),
+};
+
 applyCharacter('girl');
 player.visible = false;
 
@@ -230,41 +238,50 @@ function rigLowerBody(mesh) {
   return skinned;
 }
 
-/* تحميل مجسم إنوياشا */
-new GLTFLoader().load(
-  'assets/models/inuyasha.glb',
-  (gltf) => {
-    const model = gltf.scene;
+/* تحميل شخصيات GLB (كاغومي + إنوياشا) */
+function loadGlbCharacter(url, kind) {
+  new GLTFLoader().load(
+    url,
+    (gltf) => {
+      const model = gltf.scene;
 
-    /* تجهيز الأرجل بعظام قبل قياس الحجم */
-    let srcMesh = null;
-    model.traverse((o) => {
-      if (o.isMesh && !srcMesh) srcMesh = o;
-    });
-    if (srcMesh) {
-      const skinned = rigLowerBody(srcMesh);
-      srcMesh.parent.add(skinned);
-      srcMesh.parent.remove(srcMesh);
-    }
+      /* تجهيز الأرجل بعظام قبل قياس الحجم */
+      let srcMesh = null;
+      model.traverse((o) => {
+        if (o.isMesh && !srcMesh) srcMesh = o;
+      });
+      if (srcMesh) {
+        const skinned = rigLowerBody(srcMesh);
+        srcMesh.parent.add(skinned);
+        srcMesh.parent.remove(srcMesh);
+      }
 
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const s = 1.6 / Math.max(size.y, 0.001);
-    model.scale.setScalar(s);
-    model.userData.baseScale = s;
-    box.setFromObject(model);
-    model.position.y -= box.min.y;
-    const center = box.getCenter(new THREE.Vector3());
-    model.position.x -= center.x;
-    model.position.z -= center.z;
-    inuyashaModel = model;
-    previewInu.add(skeletonClone(model));
-    if (selectedChar === 'inuyasha') applyCharacter('inuyasha');
-    showToast('🗡️ شخصية إنوياشا جاهزة!', 2500);
-  },
-  undefined,
-  () => showToast('تعذر تحميل شخصية إنوياشا')
-);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const s = 1.6 / Math.max(size.y, 0.001);
+      model.scale.setScalar(s);
+      model.userData.baseScale = s;
+      box.setFromObject(model);
+      model.position.y -= box.min.y;
+      const center = box.getCenter(new THREE.Vector3());
+      model.position.x -= center.x;
+      model.position.z -= center.z;
+      glbModels[kind] = model;
+
+      const slot = previewSlots[kind];
+      slot.clear();
+      slot.add(skeletonClone(model));
+
+      if (selectedChar === kind) applyCharacter(kind);
+      showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : '🗡️ شخصية إنوياشا جاهزة!', 2500);
+    },
+    undefined,
+    () => showToast('تعذر تحميل المجسم')
+  );
+}
+
+loadGlbCharacter('assets/models/kagome.glb', 'girl');
+loadGlbCharacter('assets/models/inuyasha.glb', 'inuyasha');
 
 /* ==================== المدخلات ==================== */
 const keys = {};
@@ -1085,15 +1102,15 @@ function animate() {
       if (state.invuln <= 0) player.visible = true;
     }
   } else if (state.mode === 'menu') {
-    previewGirl.rotation.y += dt * 0.5;
-    previewBoy.rotation.y += dt * 0.5;
-    previewInu.rotation.y += dt * 0.5;
-    const pLegL = previewInu.getObjectByName('legL');
-    const pLegR = previewInu.getObjectByName('legR');
-    if (pLegL) {
-      const ph = t * 5;
-      pLegL.rotation.x = Math.sin(ph) * 0.3;
-      pLegR.rotation.x = -Math.sin(ph) * 0.3;
+    for (const slot of Object.values(previewSlots)) {
+      slot.rotation.y += dt * 0.5;
+      const l = slot.getObjectByName('legL');
+      const r = slot.getObjectByName('legR');
+      if (l) {
+        const ph = t * 5;
+        l.rotation.x = Math.sin(ph) * 0.3;
+        r.rotation.x = -Math.sin(ph) * 0.3;
+      }
     }
   }
 
