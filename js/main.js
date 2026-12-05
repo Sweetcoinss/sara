@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { buildGirl, buildBoy } from './characters.js';
+import { Network, checkServer } from './net.js';
 
 /* ==================== إعدادات اللعبة ==================== */
 const WORLD_RADIUS = 17;
@@ -19,12 +20,16 @@ const scoreEl = document.getElementById('score');
 const heartsEl = document.getElementById('hearts');
 const overlay = document.getElementById('overlay');
 const charOverlay = document.getElementById('charOverlay');
+const serverOverlay = document.getElementById('serverOverlay');
 const endOverlay = document.getElementById('endOverlay');
 const endTitle = document.getElementById('endTitle');
 const endText = document.getElementById('endText');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
 const charContinue = document.getElementById('charContinue');
+const serverListEl = document.getElementById('serverList');
+const soloBtn = document.getElementById('soloBtn');
+const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
 
@@ -547,7 +552,11 @@ function makeNameSprite(text) {
 function addRemote(p) {
   if (!p || p.id === (network && network.id) || remotes.has(p.id)) return;
   const group = new THREE.Group();
-  group.add(p.kind === 'boy' ? buildBoy() : buildGirl());
+  const kind = p.kind === 'inuyasha' ? 'inuyasha' : p.kind === 'boy' ? 'boy' : 'girl';
+  let model;
+  if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
+  else model = kind === 'boy' ? buildBoy() : buildGirl();
+  group.add(model);
   const label = makeNameSprite(p.name || `لاعب ${p.id}`);
   label.position.y = 2.1;
   group.add(label);
@@ -736,6 +745,7 @@ function beginPlay() {
   }
   overlay.classList.add('hidden');
   charOverlay.classList.add('hidden');
+  serverOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   previews.visible = false;
   resetGame();
@@ -776,7 +786,96 @@ document.querySelectorAll('.char-card').forEach((card) => {
   });
 });
 
-charContinue.addEventListener('click', beginPlay);
+charContinue.addEventListener('click', async () => {
+  charOverlay.classList.add('hidden');
+  showToast('جاري الاتصال بالسيرفر…');
+  const joined = await autoJoin();
+  if (!joined) openServers();
+});
+
+/* ==================== السيرفرات ==================== */
+let servers = [];
+let serversLoaded = false;
+
+async function loadServers() {
+  if (serversLoaded) return;
+  serversLoaded = true;
+  try {
+    const res = await fetch('servers.json', { cache: 'no-store' });
+    servers = await res.json();
+  } catch {
+    servers = [];
+  }
+  const params = new URLSearchParams(location.search);
+  const custom = params.get('server');
+  if (custom) {
+    const base = custom.replace(/^wss?:\/\//, '').replace(/\/ws\/?$/, '');
+    const secure = location.protocol === 'https:' ? 'https' : 'http';
+    servers.unshift({ name: 'سيرفر الرابط', url: custom, status: `${secure}://${base}/status` });
+  }
+  if (location.protocol.startsWith('http') && !location.hostname.endsWith('github.io')) {
+    const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+    servers.unshift({
+      name: 'سيرفر هذا الجهاز',
+      url: `${wsProto}://${location.host}/ws`,
+      status: `${location.origin}/status`,
+    });
+  }
+}
+
+async function openServers() {
+  serverOverlay.classList.remove('hidden');
+  serverListEl.innerHTML = '<p class="muted">جاري التحقق من السيرفرات…</p>';
+  await loadServers();
+  const checked = await Promise.all(servers.map(async (s) => ({ ...s, info: await checkServer(s.status) })));
+  serverListEl.innerHTML = '';
+  if (!checked.length) serverListEl.innerHTML = '<p class="muted">لا توجد سيرفرات معرّفة</p>';
+  for (const s of checked) {
+    const btn = document.createElement('button');
+    btn.className = 'server' + (s.info ? '' : ' offline');
+    btn.innerHTML = `<span class="dot ${s.info ? 'online' : ''}"></span>
+      <span class="srv-name">${s.name}</span>
+      <span class="srv-info">${s.info ? `متصل • ${s.info.players || 0} لاعب` : 'غير متصل'}</span>`;
+    btn.addEventListener('click', () => joinServer(s));
+    serverListEl.appendChild(btn);
+  }
+}
+
+async function joinServer(s) {
+  try {
+    network = new Network();
+    setupNetworkHandlers();
+    await network.connect(s.url, playerName);
+    online = true;
+    showToast(`انضممت: ${s.name}`);
+    beginPlay();
+    return true;
+  } catch {
+    showToast('ما قدرناش نتصل بالسيرفر');
+    network = null;
+    online = false;
+    return false;
+  }
+}
+
+async function autoJoin() {
+  await loadServers();
+  for (const s of servers) {
+    const info = await checkServer(s.status, 2000);
+    if (info) {
+      const ok = await joinServer(s);
+      if (ok) return true;
+    }
+  }
+  showToast('ما لقيناش سيرفر شغّال — اختر من القائمة');
+  return false;
+}
+
+soloBtn.addEventListener('click', beginPlay);
+backBtn.addEventListener('click', () => {
+  serverOverlay.classList.add('hidden');
+  charOverlay.classList.remove('hidden');
+});
 
 /* ==================== الحركة ==================== */
 function dampAngle(current, target, lambda, dt) {

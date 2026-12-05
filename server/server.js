@@ -101,7 +101,7 @@ wss.on('connection', (ws) => {
         y: +msg.data.y || 0,
         z: +msg.data.z || 0,
         rot: +msg.data.rot || 0,
-        kind: msg.data.kind === 'boy' ? 'boy' : 'girl',
+        kind: msg.data.kind === 'inuyasha' ? 'inuyasha' : msg.data.kind === 'boy' ? 'boy' : 'girl',
         aura: !!msg.data.aura,
         name: c.name || `لاعب ${id}`,
       };
