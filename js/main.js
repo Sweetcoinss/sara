@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { buildGirl, buildBoy } from './characters.js';
+import { Network, checkServer } from './net.js';
 
 /* ==================== إعدادات اللعبة ==================== */
 const WORLD_RADIUS = 17;
-const TOTAL_CRYSTALS = 9;
-const MAX_HEARTS = 3;
+const MAX_HEARTS = 5;
 const SPEED = 7;
 const GRAVITY = -26;
 const JUMP_VELOCITY = 9.5;
@@ -16,14 +17,21 @@ const canvas = document.getElementById('game');
 const scoreEl = document.getElementById('score');
 const heartsEl = document.getElementById('hearts');
 const overlay = document.getElementById('overlay');
+const charOverlay = document.getElementById('charOverlay');
+const serverOverlay = document.getElementById('serverOverlay');
 const endOverlay = document.getElementById('endOverlay');
 const endTitle = document.getElementById('endTitle');
 const endText = document.getElementById('endText');
 const startBtn = document.getElementById('startBtn');
 const restartBtn = document.getElementById('restartBtn');
+const charContinue = document.getElementById('charContinue');
+const serverListEl = document.getElementById('serverList');
+const soloBtn = document.getElementById('soloBtn');
+const backBtn = document.getElementById('backBtn');
+const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
-let toastTimer = 0;
 
+let toastTimer = 0;
 function showToast(msg, ms = 2800) {
   toast.textContent = msg;
   toast.classList.add('show');
@@ -122,121 +130,45 @@ for (let i = 0; i < 16; i++) {
   floaters.push(sp);
 }
 
-/* ==================== سارة ==================== */
-const sara = new THREE.Group();
-{
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdcc2, roughness: 0.75 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0xffa8d5, roughness: 0.75 });
-  const hairDarkMat = new THREE.MeshStandardMaterial({ color: 0xe57ab8, roughness: 0.75 });
-  const dressMat = new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.75 });
-  const dressDarkMat = new THREE.MeshStandardMaterial({ color: 0x8b6ae8, roughness: 0.75 });
-  const cyanMat = new THREE.MeshStandardMaterial({ color: 0x5ee7ff, roughness: 0.6 });
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x4a3b73, roughness: 0.8 });
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+/* ==================== اللاعب ==================== */
+const player = new THREE.Group();
+scene.add(player);
 
-  const mkBox = (w, h, d, m, x = 0, y = 0, z = 0) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    b.position.set(x, y, z);
-    return b;
-  };
+const glowMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.02, 8, 48), glowMat);
+ring.rotation.x = Math.PI / 2;
+ring.position.y = 0.06;
+player.add(ring);
+player.userData.ring = ring;
 
-  /* وجه بكسل: عيون كبيرة لامعة + خدود + ابتسامة */
-  const faceCanvas = document.createElement('canvas');
-  faceCanvas.width = faceCanvas.height = 64;
-  const fx = faceCanvas.getContext('2d');
-  fx.fillStyle = '#ffdcc2';
-  fx.fillRect(0, 0, 64, 64);
-  fx.fillStyle = '#2a1f3d';
-  fx.fillRect(13, 24, 12, 14);
-  fx.fillRect(39, 24, 12, 14);
-  fx.fillStyle = '#ffffff';
-  fx.fillRect(16, 27, 5, 5);
-  fx.fillRect(42, 27, 5, 5);
-  fx.fillStyle = '#b388ff';
-  fx.fillRect(20, 33, 3, 3);
-  fx.fillRect(46, 33, 3, 3);
-  fx.fillStyle = 'rgba(255, 110, 160, 0.55)';
-  fx.fillRect(5, 42, 11, 6);
-  fx.fillRect(48, 42, 11, 6);
-  fx.fillStyle = '#a34b6b';
-  fx.fillRect(27, 44, 10, 3);
-  fx.fillStyle = '#ff9ec8';
-  fx.fillRect(29, 47, 6, 2);
-  const faceTex = new THREE.CanvasTexture(faceCanvas);
-  faceTex.magFilter = THREE.NearestFilter;
-  faceTex.minFilter = THREE.NearestFilter;
-  faceTex.colorSpace = THREE.SRGBColorSpace;
-  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 });
+let selectedChar = 'girl';
+let auraKind = 'love';
 
-  /* الأرجل */
-  const legL = new THREE.Group();
-  legL.position.set(0.08, 0.5, 0);
-  legL.add(mkBox(0.11, 0.38, 0.11, whiteMat, 0, -0.19, 0));
-  legL.add(mkBox(0.13, 0.08, 0.16, shoeMat, 0, -0.42, 0.02));
-
-  const legR = new THREE.Group();
-  legR.position.set(-0.08, 0.5, 0);
-  legR.add(mkBox(0.11, 0.38, 0.11, whiteMat, 0, -0.19, 0));
-  legR.add(mkBox(0.13, 0.08, 0.16, shoeMat, 0, -0.42, 0.02));
-  sara.add(legL, legR);
-
-  /* الثوب */
-  sara.add(mkBox(0.32, 0.34, 0.18, dressMat, 0, 0.67, 0));
-  sara.add(mkBox(0.3, 0.06, 0.19, cyanMat, 0, 0.6, 0));
-  sara.add(mkBox(0.42, 0.14, 0.24, dressDarkMat, 0, 0.5, 0));
-  sara.add(mkBox(0.46, 0.05, 0.26, cyanMat, 0, 0.44, 0));
-
-  /* الذراعين */
-  const armL = new THREE.Group();
-  armL.position.set(0.21, 0.82, 0);
-  armL.add(mkBox(0.11, 0.1, 0.13, dressMat, -0.01, -0.02, 0));
-  armL.add(mkBox(0.07, 0.26, 0.07, skinMat, 0, -0.2, 0));
-
-  const armR = new THREE.Group();
-  armR.position.set(-0.21, 0.82, 0);
-  armR.add(mkBox(0.11, 0.1, 0.13, dressMat, 0.01, -0.02, 0));
-  armR.add(mkBox(0.07, 0.26, 0.07, skinMat, 0, -0.2, 0));
-  sara.add(armL, armR);
-
-  /* الرأس */
-  const head = new THREE.Group();
-  head.position.set(0, 0.86, 0);
-
-  const headMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.5, 0.5),
-    [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat]
-  );
-  headMesh.position.y = 0.3;
-  head.add(headMesh);
-
-  /* الشعر */
-  head.add(mkBox(0.56, 0.16, 0.56, hairMat, 0, 0.6, 0));
-  head.add(mkBox(0.56, 0.44, 0.14, hairMat, 0, 0.38, -0.26));
-  head.add(mkBox(0.46, 0.55, 0.1, hairDarkMat, 0, 0.13, -0.3));
-  head.add(mkBox(0.08, 0.5, 0.5, hairMat, 0.29, 0.32, -0.02));
-  head.add(mkBox(0.08, 0.5, 0.5, hairMat, -0.29, 0.32, -0.02));
-  head.add(mkBox(0.12, 0.2, 0.05, hairMat, 0.15, 0.42, 0.27));
-  head.add(mkBox(0.1, 0.14, 0.05, hairMat, -0.13, 0.44, 0.27));
-
-  /* القوسة */
-  const bowL = mkBox(0.11, 0.08, 0.04, cyanMat, 0.13, 0.62, 0.22);
-  bowL.rotation.z = 0.5;
-  const bowR = mkBox(0.11, 0.08, 0.04, cyanMat, 0.23, 0.62, 0.22);
-  bowR.rotation.z = -0.5;
-  head.add(bowL, bowR, mkBox(0.05, 0.05, 0.05, whiteMat, 0.18, 0.62, 0.22));
-
-  sara.add(head);
-
-  /* الهالة المتوهجة تحت القدمين */
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.02, 8, 48), glowMat);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.06;
-  sara.add(ring);
-  sara.userData.ring = ring;
-  sara.userData.parts = { head, armL, armR, legL, legR };
+function applyCharacter(kind) {
+  selectedChar = kind;
+  for (const child of [...player.children]) {
+    if (child !== ring) player.remove(child);
+  }
+  const model = kind === 'boy' ? buildBoy() : buildGirl();
+  player.add(model);
+  player.userData.parts = model.userData.parts;
+  auraKind = kind === 'boy' ? 'fire' : 'love';
+  auraBtn.textContent = kind === 'boy' ? '🔥' : '💖';
+  auraBtn.classList.toggle('fire', kind === 'boy');
+  previewGirl.scale.setScalar(kind === 'girl' ? 1.15 : 1);
+  previewBoy.scale.setScalar(kind === 'boy' ? 1.15 : 1);
 }
-scene.add(sara);
+
+/* ==================== معاينة الشخصيات في القائمة ==================== */
+const previews = new THREE.Group();
+scene.add(previews);
+const previewGirl = buildGirl();
+previewGirl.position.set(1.2, 0, 0.4);
+const previewBoy = buildBoy();
+previewBoy.position.set(-1.2, 0, 0.4);
+previews.add(previewGirl, previewBoy);
+applyCharacter('girl');
+player.visible = false;
 
 /* ==================== المدخلات ==================== */
 const keys = {};
@@ -249,21 +181,13 @@ window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase()] = false;
 });
 
-/* منع قائمة الضغط الطويل على الهاتف */
 if (window.matchMedia('(pointer: coarse)').matches) {
   window.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-/* زر القفز على الهاتف */
-const jumpBtn = document.getElementById('jumpBtn');
-jumpBtn.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  jumpQueued = 0.15;
-});
-
-/* عصا التحكم اللمسية */
 const joystick = document.getElementById('joystick');
 const stick = document.getElementById('stick');
+const jumpBtn = document.getElementById('jumpBtn');
 const joy = { x: 0, y: 0, active: false, pointerId: null };
 
 function joyMove(e) {
@@ -303,12 +227,17 @@ joystick.addEventListener('pointermove', joyMove);
 joystick.addEventListener('pointerup', joyEnd);
 joystick.addEventListener('pointercancel', joyEnd);
 
+jumpBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  jumpQueued = 0.15;
+});
+
 /* ==================== البلورات (رموز البرمجة) ==================== */
 const crystals = [];
 const crystalGroup = new THREE.Group();
 scene.add(crystalGroup);
 
-for (let i = 0; i < TOTAL_CRYSTALS; i++) {
+for (let i = 0; i < 9; i++) {
   const color = CRYSTAL_COLORS[i % CRYSTAL_COLORS.length];
   const g = new THREE.Group();
 
@@ -318,10 +247,7 @@ for (let i = 0; i < TOTAL_CRYSTALS; i++) {
   );
   g.add(mesh);
 
-  const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.7, 0.015, 6, 40),
-    new THREE.MeshBasicMaterial({ color })
-  );
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.015, 6, 40), new THREE.MeshBasicMaterial({ color }));
   halo.rotation.x = Math.PI / 2;
   g.add(halo);
 
@@ -329,7 +255,7 @@ for (let i = 0; i < TOTAL_CRYSTALS; i++) {
   label.position.y = 0.85;
   g.add(label);
 
-  const a = (i / TOTAL_CRYSTALS) * Math.PI * 2 + 0.4;
+  const a = (i / 9) * Math.PI * 2 + 0.4;
   const r = 4.5 + (i % 3) * 4;
   g.position.set(Math.cos(a) * r, 1.1, Math.sin(a) * r);
   g.userData = { baseY: 1.1, phase: i * 1.3, collected: false };
@@ -401,9 +327,9 @@ function dustBurst() {
   for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: 0x9a7dff, transparent: true }));
     m.position.set(
-      sara.position.x + (Math.random() - 0.5) * 0.6,
+      player.position.x + (Math.random() - 0.5) * 0.6,
       0.06,
-      sara.position.z + (Math.random() - 0.5) * 0.6
+      player.position.z + (Math.random() - 0.5) * 0.6
     );
     scene.add(m);
     particles.push({
@@ -458,7 +384,14 @@ function vibrate(ms) {
 }
 
 /* ==================== حالة اللعبة ==================== */
-const state = { mode: 'menu', score: 0, hearts: MAX_HEARTS, invuln: 0, time: 0 };
+const state = {
+  mode: 'menu',
+  score: 0,
+  hearts: MAX_HEARTS,
+  invuln: 0,
+  time: 0,
+  best: Number(localStorage.getItem('sara-best') || 0),
+};
 const vel = new THREE.Vector3();
 let vy = 0;
 let height = 0;
@@ -468,9 +401,172 @@ let jumpSquash = 0;
 let walkPhase = 0;
 let giggleTimer = 3;
 let giggleTime = 0;
+const respawnQueue = [];
 
+/* ==================== الشبكة ==================== */
+let network = null;
+let online = false;
+let netAccum = 0;
+const remotes = new Map();
+const playerName = 'لاعب ' + Math.floor(Math.random() * 900 + 100);
+
+function makeNameSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const x = c.getContext('2d');
+  x.font = 'bold 34px Cairo, Tahoma, sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  const w = Math.min(240, x.measureText(text).width + 30);
+  x.fillStyle = 'rgba(15, 8, 40, 0.65)';
+  x.beginPath();
+  x.roundRect((256 - w) / 2, 12, w, 40, 20);
+  x.fill();
+  x.fillStyle = '#e6dcff';
+  x.fillText(text, 128, 33);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(1.5, 0.38, 1);
+  return sp;
+}
+
+function addRemote(p) {
+  if (!p || p.id === (network && network.id) || remotes.has(p.id)) return;
+  const group = new THREE.Group();
+  group.add(p.kind === 'boy' ? buildBoy() : buildGirl());
+  const label = makeNameSprite(p.name || `لاعب ${p.id}`);
+  label.position.y = 2.1;
+  group.add(label);
+  group.position.set(p.x || 0, p.y || 0, p.z || 0);
+  scene.add(group);
+  remotes.set(p.id, { group, target: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), rot: p.rot || 0 });
+}
+
+function updateRemote(p) {
+  if (!network || p.id === network.id) return;
+  if (!remotes.has(p.id)) addRemote(p);
+  const r = remotes.get(p.id);
+  if (!r) return;
+  r.target.set(p.x, p.y || 0, p.z);
+  r.rot = p.rot;
+}
+
+function removeRemote(id) {
+  const r = remotes.get(id);
+  if (r) {
+    scene.remove(r.group);
+    remotes.delete(id);
+  }
+}
+
+function setupNetworkHandlers() {
+  network.on('snapshot', (msg) => (msg.players || []).forEach(addRemote));
+  network.on('state', (msg) => updateRemote(msg.data));
+  network.on('leave', (msg) => removeRemote(msg.id));
+  network.on('close', () => {
+    if (online) showToast('انقطع الاتصال بالسيرفر');
+    online = false;
+  });
+}
+
+/* ==================== الهالة ==================== */
+let auraOn = false;
+const auraGroup = new THREE.Group();
+scene.add(auraGroup);
+
+function heartTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ff6ec0';
+  x.beginPath();
+  x.moveTo(32, 56);
+  x.bezierCurveTo(6, 36, 10, 12, 32, 26);
+  x.bezierCurveTo(54, 12, 58, 36, 32, 56);
+  x.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function flameTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const grad = x.createRadialGradient(32, 40, 4, 32, 34, 30);
+  grad.addColorStop(0, '#fff3b0');
+  grad.addColorStop(0.45, '#ffb347');
+  grad.addColorStop(1, 'rgba(255, 60, 0, 0)');
+  x.fillStyle = grad;
+  x.beginPath();
+  x.moveTo(32, 4);
+  x.bezierCurveTo(46, 22, 52, 34, 44, 46);
+  x.bezierCurveTo(40, 54, 24, 54, 20, 46);
+  x.bezierCurveTo(12, 34, 18, 22, 32, 4);
+  x.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const heartTex = heartTexture();
+const flameTex = flameTexture();
+const auraSprites = [];
+for (let i = 0; i < 16; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false }));
+  s.userData = {
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.6 + Math.random() * 0.5,
+    radius: 0.45 + Math.random() * 0.35,
+    offset: Math.random(),
+  };
+  auraGroup.add(s);
+  auraSprites.push(s);
+}
+auraGroup.visible = false;
+
+function updateAura(t) {
+  auraGroup.visible = auraOn;
+  if (!auraOn) return;
+  auraGroup.position.copy(player.position);
+  const tex = auraKind === 'fire' ? flameTex : heartTex;
+  for (const s of auraSprites) {
+    if (s.material.map !== tex) {
+      s.material.map = tex;
+      s.material.blending = auraKind === 'fire' ? THREE.AdditiveBlending : THREE.NormalBlending;
+      s.material.needsUpdate = true;
+    }
+    const u = s.userData;
+    const life = (t * u.speed + u.offset * 2) % 1;
+    const a = u.phase + life * 3;
+    s.position.set(Math.cos(a) * u.radius, 0.1 + life * 1.6, Math.sin(a) * u.radius);
+    const fade = Math.sin(life * Math.PI);
+    s.material.opacity = fade;
+    s.scale.setScalar(0.12 + fade * 0.1);
+    if (auraKind === 'fire') s.material.rotation = Math.sin(t * 8 + u.phase) * 0.2;
+  }
+}
+
+auraBtn.addEventListener('click', () => {
+  auraOn = !auraOn;
+  auraBtn.classList.toggle('active', auraOn);
+  initAudio();
+  if (auraOn) {
+    if (auraKind === 'fire') {
+      beep(220, 0.2, 'sawtooth', 0.08);
+      beep(330, 0.25, 'sawtooth', 0.06, 0.08);
+    } else {
+      beep(880, 0.1, 'triangle', 0.08);
+      beep(1174, 0.12, 'triangle', 0.08, 0.09);
+    }
+  }
+});
+
+/* ==================== HUD والحالة ==================== */
 function updateHUD() {
-  scoreEl.textContent = `${state.score} / ${TOTAL_CRYSTALS}`;
+  scoreEl.textContent = String(state.score);
   const h = Math.max(0, Math.min(MAX_HEARTS, state.hearts));
   heartsEl.textContent = '💜'.repeat(h) + '🤍'.repeat(MAX_HEARTS - h);
 }
@@ -488,15 +584,16 @@ function resetGame() {
   state.hearts = MAX_HEARTS;
   state.invuln = 0;
   state.time = 0;
+  respawnQueue.length = 0;
   crystals.forEach((c) => {
     c.userData.collected = false;
     c.visible = true;
   });
   bugs.forEach(placeBug);
-  sara.position.set(0, 0, 0);
-  sara.rotation.y = 0;
-  sara.scale.set(1, 1, 1);
-  sara.visible = true;
+  player.position.set(0, 0, 0);
+  player.rotation.y = 0;
+  player.scale.set(1, 1, 1);
+  player.visible = true;
   vel.set(0, 0, 0);
   vy = 0;
   height = 0;
@@ -506,12 +603,13 @@ function resetGame() {
   walkPhase = 0;
   giggleTimer = 3;
   giggleTime = 0;
+  auraOn = false;
+  auraBtn.classList.remove('active');
   updateHUD();
 }
 
-function startGame() {
+function beginPlay() {
   initAudio();
-  /* على الهاتف: ملء الشاشة + قفل الوضع العمودي */
   if (window.matchMedia('(pointer: coarse)').matches) {
     const lockPortrait = () => {
       if (screen.orientation && screen.orientation.lock) {
@@ -525,40 +623,132 @@ function startGame() {
     }
   }
   overlay.classList.add('hidden');
+  charOverlay.classList.add('hidden');
+  serverOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
+  previews.visible = false;
   resetGame();
   state.mode = 'playing';
-  showToast('🕹️ العصا للحركة • ⤴ زر القفز');
   beep(523, 0.1, 'triangle', 0.12);
   beep(784, 0.14, 'triangle', 0.12, 0.1);
 }
 
-function win() {
-  state.mode = 'won';
-  sara.visible = true;
-  endTitle.textContent = 'أحسنتِ يا سارة! 🎉';
-  endText.textContent = `جمعتِ كل رموز البرمجة في ${state.time.toFixed(1)} ثانية! أنتِ مبرمجة حقيقية.`;
-  endOverlay.classList.remove('hidden');
-  vibrate([60, 60, 120]);
-  [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.18, 'triangle', 0.15, i * 0.12));
-}
-
 function lose() {
   state.mode = 'lost';
-  sara.visible = true;
-  endTitle.textContent = 'أوبس! الأخطاء انتصرت 😅';
-  endText.textContent = `جمعتِ ${state.score} من ${TOTAL_CRYSTALS} رموز. حاولي مرة أخرى!`;
+  player.visible = true;
+  auraGroup.visible = false;
+  if (state.score > state.best) {
+    state.best = state.score;
+    localStorage.setItem('sara-best', String(state.best));
+  }
+  endTitle.textContent = 'انتهت الجولة! 😅';
+  endText.textContent = `جمعت ${state.score} رمزاً — أفضل نتيجة لك: ${state.best}. جرّب مرة أخرى!`;
   endOverlay.classList.remove('hidden');
   vibrate(200);
   [392, 330, 262, 196].forEach((f, i) => beep(f, 0.2, 'sawtooth', 0.12, i * 0.15));
 }
 
-startBtn.addEventListener('click', startGame);
-restartBtn.addEventListener('click', startGame);
+startBtn.addEventListener('click', () => {
+  initAudio();
+  overlay.classList.add('hidden');
+  charOverlay.classList.remove('hidden');
+});
+restartBtn.addEventListener('click', beginPlay);
+
+/* اختيار الشخصية */
+document.querySelectorAll('.char-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.char-card').forEach((c) => c.classList.remove('selected'));
+    card.classList.add('selected');
+    applyCharacter(card.dataset.char);
+    beep(660, 0.06, 'triangle', 0.05);
+  });
+});
+
+charContinue.addEventListener('click', () => {
+  charOverlay.classList.add('hidden');
+  openServers();
+});
+
+/* ==================== السيرفرات ==================== */
+let servers = [];
+let serversLoaded = false;
+
+async function loadServers() {
+  if (serversLoaded) return;
+  serversLoaded = true;
+  try {
+    const res = await fetch('servers.json', { cache: 'no-store' });
+    servers = await res.json();
+  } catch {
+    servers = [];
+  }
+  const params = new URLSearchParams(location.search);
+  const custom = params.get('server');
+  if (custom) {
+    servers.unshift({
+      name: 'سيرفر الرابط',
+      url: custom,
+      status: custom.replace(/^ws/, 'http').replace(/\/ws$/, '') + '/status',
+    });
+  }
+  /* نفس السيرفر إذا كانت الصفحة مفتوحة منه */
+  if (location.port === '8787') {
+    servers.unshift({
+      name: 'سيرفر هذا الجهاز',
+      url: `ws://${location.hostname}:8787/ws`,
+      status: `http://${location.hostname}:8787/status`,
+    });
+  }
+}
+
+async function openServers() {
+  serverOverlay.classList.remove('hidden');
+  serverListEl.innerHTML = '<p class="muted">جاري التحقق من السيرفرات…</p>';
+  await loadServers();
+  const checked = await Promise.all(servers.map(async (s) => ({ ...s, info: await checkServer(s.status) })));
+  serverListEl.innerHTML = '';
+  if (!checked.length) {
+    serverListEl.innerHTML = '<p class="muted">لا توجد سيرفرات معرّفة</p>';
+  }
+  for (const s of checked) {
+    const btn = document.createElement('button');
+    btn.className = 'server' + (s.info ? '' : ' offline');
+    btn.innerHTML = `<span class="dot ${s.info ? 'online' : ''}"></span>
+      <span class="srv-name">${s.name}</span>
+      <span class="srv-info">${s.info ? `متصل • ${s.info.players || 0} لاعب` : 'غير متصل'}</span>`;
+    btn.addEventListener('click', () => joinServer(s));
+    serverListEl.appendChild(btn);
+  }
+}
+
+async function joinServer(s) {
+  try {
+    network = new Network();
+    setupNetworkHandlers();
+    await network.connect(s.url, playerName);
+    online = true;
+    showToast(`انضممت: ${s.name}`);
+    beginPlay();
+  } catch {
+    showToast('ما قدرناش نتصل بالسيرفر — نلعب فردي؟');
+    network = null;
+    online = false;
+  }
+}
+
+soloBtn.addEventListener('click', () => {
+  beginPlay();
+});
+
+backBtn.addEventListener('click', () => {
+  serverOverlay.classList.add('hidden');
+  charOverlay.classList.remove('hidden');
+});
 
 /* ==================== الحركة ==================== */
 function dampAngle(current, target, lambda, dt) {
-  let diff = (((target - current + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  const diff = ((((target - current + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
   return current + diff * (1 - Math.exp(-lambda * dt));
 }
 
@@ -581,20 +771,20 @@ function updateSara(dt, t) {
   vel.x += (target.x - vel.x) * k;
   vel.z += (target.z - vel.z) * k;
 
-  sara.position.x += vel.x * dt;
-  sara.position.z += vel.z * dt;
+  player.position.x += vel.x * dt;
+  player.position.z += vel.z * dt;
 
-  const d = Math.hypot(sara.position.x, sara.position.z);
+  const d = Math.hypot(player.position.x, player.position.z);
   if (d > WORLD_RADIUS) {
-    sara.position.x *= WORLD_RADIUS / d;
-    sara.position.z *= WORLD_RADIUS / d;
+    player.position.x *= WORLD_RADIUS / d;
+    player.position.z *= WORLD_RADIUS / d;
   }
 
   if (vel.lengthSq() > 0.05) {
-    sara.rotation.y = dampAngle(sara.rotation.y, Math.atan2(vel.x, vel.z), 14, dt);
+    player.rotation.y = dampAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 14, dt);
   }
 
-  /* ===== الفيزياء: الجاذبية والقفز ===== */
+  /* الفيزياء */
   jumpQueued = Math.max(0, jumpQueued - dt);
   if (jumpQueued > 0 && onGround) {
     vy = JUMP_VELOCITY;
@@ -622,75 +812,73 @@ function updateSara(dt, t) {
     onGround = false;
   }
 
-  /* الحركة الظاهرية: ارتفاع القفزة + اهتزاز المشي */
   const bob =
     onGround && vel.length() > 0.5
       ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.1 * Math.min(1, vel.length() / SPEED)
       : 0;
-  sara.position.y = height + bob;
+  player.position.y = height + bob;
 
-  /* ===== أنيميشن الأطراف: مشي / قفز / ضحكة ===== */
-  const parts = sara.userData.parts;
+  /* أنيميشن الأطراف */
+  const parts = player.userData.parts;
   const speed = Math.hypot(vel.x, vel.z);
   let giggleFactor = 0;
 
-  if (!onGround) {
-    /* وضعية القفز: أذرع مرفوعة ورجلين مطويتين */
-    parts.armL.rotation.z = 2.3;
-    parts.armR.rotation.z = -2.3;
-    parts.armL.rotation.x = 0;
-    parts.armR.rotation.x = 0;
-    parts.legL.rotation.x = 0.4;
-    parts.legR.rotation.x = -0.3;
-    parts.head.rotation.z = 0;
-    parts.head.rotation.x = 0;
-  } else if (speed > 0.6) {
-    /* المشي: أرجل تتبادل وأذرع تتأرجح */
-    walkPhase += dt * (5 + speed * 1.8);
-    const amp = Math.min(1, speed / SPEED) * 0.7;
-    const swing = Math.sin(walkPhase) * amp;
-    parts.legL.rotation.x = swing;
-    parts.legR.rotation.x = -swing;
-    parts.armL.rotation.x = -swing * 0.75;
-    parts.armR.rotation.x = swing * 0.75;
-    parts.armL.rotation.z = 0.08;
-    parts.armR.rotation.z = -0.08;
-    parts.head.rotation.z = Math.sin(walkPhase * 2) * 0.05;
-    parts.head.rotation.x = 0;
-  } else {
-    /* الوقوف: تنفس + ضحكة كيوت كل فترة */
-    giggleTimer -= dt;
-    if (giggleTimer <= 0) {
-      giggleTimer = 4.5;
-      giggleTime = 0.9;
-      beep(900, 0.07, 'triangle', 0.07);
-      beep(1200, 0.07, 'triangle', 0.07, 0.09);
-      beep(1000, 0.09, 'triangle', 0.06, 0.18);
-      beep(1300, 0.08, 'triangle', 0.05, 0.28);
-      burst(new THREE.Vector3(sara.position.x, 1.3, sara.position.z), 0xff6ec0, 8);
-    }
-    if (giggleTime > 0) {
-      giggleTime -= dt;
-      const p = Math.sin((0.9 - giggleTime) * 24);
-      giggleFactor = Math.max(0, p);
-      parts.head.rotation.z = p * 0.14;
-      parts.head.rotation.x = -0.1 + p * 0.06;
-      parts.armL.rotation.z = 0.6 + giggleFactor * 0.4;
-      parts.armR.rotation.z = -0.6 - giggleFactor * 0.4;
+  if (parts) {
+    if (!onGround) {
+      parts.armL.rotation.z = 2.3;
+      parts.armR.rotation.z = -2.3;
       parts.armL.rotation.x = 0;
       parts.armR.rotation.x = 0;
-      parts.legL.rotation.x = 0;
-      parts.legR.rotation.x = 0;
-    } else {
-      const breathe = Math.sin(t * 2) * 0.04;
-      parts.head.rotation.z = Math.sin(t * 1.3) * 0.03;
+      parts.legL.rotation.x = 0.4;
+      parts.legR.rotation.x = -0.3;
+      parts.head.rotation.z = 0;
       parts.head.rotation.x = 0;
-      parts.armL.rotation.x = breathe;
-      parts.armR.rotation.x = -breathe;
-      parts.armL.rotation.z = 0.06;
-      parts.armR.rotation.z = -0.06;
-      parts.legL.rotation.x = 0;
-      parts.legR.rotation.x = 0;
+    } else if (speed > 0.6) {
+      walkPhase += dt * (5 + speed * 1.8);
+      const amp = Math.min(1, speed / SPEED) * 0.7;
+      const swing = Math.sin(walkPhase) * amp;
+      parts.legL.rotation.x = swing;
+      parts.legR.rotation.x = -swing;
+      parts.armL.rotation.x = -swing * 0.75;
+      parts.armR.rotation.x = swing * 0.75;
+      parts.armL.rotation.z = 0.08;
+      parts.armR.rotation.z = -0.08;
+      parts.head.rotation.z = Math.sin(walkPhase * 2) * 0.05;
+      parts.head.rotation.x = 0;
+    } else {
+      giggleTimer -= dt;
+      if (giggleTimer <= 0) {
+        giggleTimer = 4.5;
+        giggleTime = 0.9;
+        beep(900, 0.07, 'triangle', 0.07);
+        beep(1200, 0.07, 'triangle', 0.07, 0.09);
+        beep(1000, 0.09, 'triangle', 0.06, 0.18);
+        beep(1300, 0.08, 'triangle', 0.05, 0.28);
+        burst(new THREE.Vector3(player.position.x, 1.3, player.position.z), 0xff6ec0, 8);
+      }
+      if (giggleTime > 0) {
+        giggleTime -= dt;
+        const p = Math.sin((0.9 - giggleTime) * 24);
+        giggleFactor = Math.max(0, p);
+        parts.head.rotation.z = p * 0.14;
+        parts.head.rotation.x = -0.1 + p * 0.06;
+        parts.armL.rotation.z = 0.6 + giggleFactor * 0.4;
+        parts.armR.rotation.z = -0.6 - giggleFactor * 0.4;
+        parts.armL.rotation.x = 0;
+        parts.armR.rotation.x = 0;
+        parts.legL.rotation.x = 0;
+        parts.legR.rotation.x = 0;
+      } else {
+        const breathe = Math.sin(t * 2) * 0.04;
+        parts.head.rotation.z = Math.sin(t * 1.3) * 0.03;
+        parts.head.rotation.x = 0;
+        parts.armL.rotation.x = breathe;
+        parts.armR.rotation.x = -breathe;
+        parts.armL.rotation.z = 0.06;
+        parts.armR.rotation.z = -0.06;
+        parts.legL.rotation.x = 0;
+        parts.legR.rotation.x = 0;
+      }
     }
   }
 
@@ -709,10 +897,11 @@ function updateSara(dt, t) {
     sy *= 1 + giggleFactor * 0.08;
     sx *= 1 - giggleFactor * 0.04;
   }
-  sara.scale.set(sx, sy, sx);
+  player.scale.set(sx, sy, sx);
 }
 
 function updateBugs(dt) {
+  const mult = 1 + state.score * 0.035;
   for (const b of bugs) {
     const u = b.userData;
     u.timer -= dt;
@@ -720,7 +909,7 @@ function updateBugs(dt) {
       u.timer = 1.5 + Math.random() * 2;
       u.dir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
     }
-    b.position.addScaledVector(u.dir, u.speed * dt);
+    b.position.addScaledVector(u.dir, u.speed * mult * dt);
 
     const d = Math.hypot(b.position.x, b.position.z);
     if (d > WORLD_RADIUS - 1) {
@@ -738,8 +927,8 @@ function updateBugs(dt) {
 function checkCollisions() {
   for (const c of crystals) {
     if (c.userData.collected) continue;
-    const dx = c.position.x - sara.position.x;
-    const dz = c.position.z - sara.position.z;
+    const dx = c.position.x - player.position.x;
+    const dz = c.position.z - player.position.z;
     if (dx * dx + dz * dz < 1.4 * 1.4) {
       c.userData.collected = true;
       c.visible = false;
@@ -748,20 +937,24 @@ function checkCollisions() {
       beep(660, 0.1);
       beep(990, 0.14, 'sine', 0.12, 0.07);
       vibrate(30);
+      respawnQueue.push({ group: c, at: state.time + 1.2 });
+      if (state.score % 10 === 0 && state.hearts < MAX_HEARTS) {
+        state.hearts++;
+        showToast('+1 ❤️ مبروك!');
+      }
       updateHUD();
-      if (state.score >= TOTAL_CRYSTALS) win();
     }
   }
 
   if (state.invuln <= 0) {
     for (const b of bugs) {
-      const dx = b.position.x - sara.position.x;
-      const dz = b.position.z - sara.position.z;
+      const dx = b.position.x - player.position.x;
+      const dz = b.position.z - player.position.z;
       if (dx * dx + dz * dz < 1.1 * 1.1 && height < 1.1) {
         state.hearts--;
         state.invuln = 2;
         beep(140, 0.3, 'sawtooth', 0.2);
-        burst(sara.position.clone().setY(1), 0xff3b5c, 16);
+        burst(player.position.clone().setY(1), 0xff3b5c, 16);
         vibrate(120);
         updateHUD();
         if (state.hearts <= 0) lose();
@@ -808,23 +1001,60 @@ function animate() {
     updateSara(dt, t);
     updateBugs(dt);
     checkCollisions();
+    updateAura(t);
+
+    /* إعادة توليد الرموز */
+    for (let i = respawnQueue.length - 1; i >= 0; i--) {
+      if (state.time >= respawnQueue[i].at) {
+        const c = respawnQueue[i].group;
+        const a = Math.random() * Math.PI * 2;
+        const r = 4.5 + Math.random() * 8;
+        c.position.set(Math.cos(a) * r, 1.1, Math.sin(a) * r);
+        c.userData.baseY = 1.1;
+        c.userData.collected = false;
+        c.visible = true;
+        respawnQueue.splice(i, 1);
+      }
+    }
+
+    /* مزامنة الشبكة */
+    netAccum += dt;
+    if (online && network && netAccum > 0.1) {
+      netAccum = 0;
+      network.sendState({
+        x: +player.position.x.toFixed(2),
+        y: +height.toFixed(2),
+        z: +player.position.z.toFixed(2),
+        rot: +player.rotation.y.toFixed(2),
+        kind: selectedChar,
+        aura: auraOn,
+      });
+    }
+
     if (state.invuln > 0) {
       state.invuln -= dt;
-      sara.visible = Math.floor(t * 14) % 2 === 0;
-      if (state.invuln <= 0) sara.visible = true;
+      player.visible = Math.floor(t * 14) % 2 === 0;
+      if (state.invuln <= 0) player.visible = true;
     }
   } else if (state.mode === 'menu') {
-    sara.rotation.y += dt * 0.5;
+    previewGirl.rotation.y += dt * 0.5;
+    previewBoy.rotation.y += dt * 0.5;
   }
 
-  sara.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
-  sara.userData.ring.rotation.z += dt * 2;
+  /* اللاعبون البعيدون */
+  for (const r of remotes.values()) {
+    r.group.position.lerp(r.target, 1 - Math.pow(0.001, dt));
+    r.group.rotation.y += ((((r.rot - r.group.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
+  }
+
+  player.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
+  player.userData.ring.rotation.z += dt * 2;
 
   updateParticles(dt);
 
-  const camTarget = new THREE.Vector3(sara.position.x, camOffset.y + height * 0.35, sara.position.z + camOffset.z);
+  const camTarget = new THREE.Vector3(player.position.x, camOffset.y + height * 0.35, player.position.z + camOffset.z);
   camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
-  camera.lookAt(sara.position.x, 1.2 + height * 0.5, sara.position.z);
+  camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
 
   renderer.render(scene, camera);
 }

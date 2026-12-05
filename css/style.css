@@ -41,8 +41,8 @@ body {
 }
 
 #hearts {
-  font-size: clamp(20px, 5vw, 28px);
-  letter-spacing: 4px;
+  font-size: clamp(18px, 5vw, 26px);
+  letter-spacing: 2px;
   filter: drop-shadow(0 0 8px rgba(255, 100, 210, 0.8));
 }
 
@@ -73,7 +73,7 @@ body {
   z-index: 9;
 }
 
-/* ==================== عصا التحكم (هاتف) ==================== */
+/* ==================== عصا التحكم ==================== */
 #joystick {
   position: fixed;
   bottom: calc(26px + env(safe-area-inset-bottom));
@@ -103,6 +103,7 @@ body {
   will-change: transform;
 }
 
+/* ==================== زر القفز ==================== */
 #jumpBtn {
   position: fixed;
   bottom: calc(38px + env(safe-area-inset-bottom));
@@ -121,6 +122,8 @@ body {
   color: #12052e;
   box-shadow: 0 4px 24px rgba(100, 180, 255, 0.5);
   touch-action: none;
+  border: none;
+  font-family: inherit;
 }
 
 .jump-icon {
@@ -138,32 +141,53 @@ body {
   transform: scale(0.92);
 }
 
+/* ==================== زر الهالة ==================== */
+#auraBtn {
+  position: fixed;
+  bottom: calc(140px + env(safe-area-inset-bottom));
+  right: calc(32px + env(safe-area-inset-right));
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 15;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 140, 220, 0.9), rgba(120, 40, 160, 0.9));
+  box-shadow: 0 4px 18px rgba(255, 100, 200, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  padding: 0;
+  touch-action: none;
+  font-family: inherit;
+}
+
+#auraBtn.active {
+  border-color: #fff;
+  box-shadow: 0 0 22px rgba(255, 120, 220, 0.95), 0 0 44px rgba(255, 120, 220, 0.5);
+  transform: scale(1.06);
+}
+
+#auraBtn.fire {
+  background: radial-gradient(circle at 35% 30%, rgba(255, 190, 90, 0.95), rgba(200, 60, 20, 0.95));
+  box-shadow: 0 4px 18px rgba(255, 120, 40, 0.5);
+}
+
+#auraBtn.fire.active {
+  box-shadow: 0 0 22px rgba(255, 140, 40, 0.95), 0 0 44px rgba(255, 90, 20, 0.5);
+}
+
 @media (max-height: 560px) {
-  #joystick {
-    width: 96px;
-    height: 96px;
-  }
-  #stick {
-    width: 44px;
-    height: 44px;
-    margin: -22px 0 0 -22px;
-  }
-  #jumpBtn {
-    width: 70px;
-    height: 70px;
-  }
-  .jump-icon {
-    font-size: 25px;
-  }
-  .jump-text {
-    font-size: 11px;
-  }
+  #joystick { width: 96px; height: 96px; }
+  #stick { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  #jumpBtn { width: 70px; height: 70px; }
+  .jump-icon { font-size: 25px; }
+  .jump-text { font-size: 11px; }
+  #auraBtn { width: 52px; height: 52px; font-size: 22px; bottom: calc(118px + env(safe-area-inset-bottom)); }
 }
 
 @media (pointer: coarse) {
-  #hint {
-    display: none;
-  }
+  #hint { display: none; }
 }
 
 /* ==================== الوضع العمودي فقط ==================== */
@@ -195,19 +219,12 @@ body {
 }
 
 @keyframes rotateHint {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(90deg);
-  }
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(90deg); }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  #rotateOverlay {
-    display: flex;
-  }
+  #rotateOverlay { display: flex; }
 }
 
 /* ==================== تنبيه سريع ==================== */
@@ -272,7 +289,7 @@ body {
 }
 
 .panel h1 {
-  font-size: clamp(26px, 7vw, 46px);
+  font-size: clamp(24px, 6.5vw, 40px);
   font-weight: 900;
   color: #fff;
   line-height: 1.35;
@@ -341,4 +358,121 @@ button:hover {
 
 button:active {
   transform: scale(0.97);
+}
+
+button.ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e6dcff;
+  border: 1px solid rgba(180, 150, 255, 0.35);
+  box-shadow: none;
+  padding: 12px 28px;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+/* ==================== بطاقات الشخصيات ==================== */
+.char-cards {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+.char-card {
+  flex: 1;
+  max-width: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(160, 120, 255, 0.3);
+  color: #e6dcff;
+  box-shadow: none;
+  min-height: auto;
+}
+
+.char-card .emoji {
+  font-size: 34px;
+}
+
+.char-card .name {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.char-card small {
+  font-size: 12px;
+  color: #a795df;
+}
+
+.char-card.selected {
+  border-color: #7ee8ff;
+  background: rgba(126, 232, 255, 0.12);
+  box-shadow: 0 0 24px rgba(126, 232, 255, 0.35);
+}
+
+/* ==================== قائمة السيرفرات ==================== */
+#serverList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 22px;
+}
+
+.server {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(160, 120, 255, 0.3);
+  color: #e6dcff;
+  font-size: 16px;
+  text-align: right;
+  box-shadow: none;
+  min-height: auto;
+}
+
+.server.offline {
+  opacity: 0.55;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5470;
+  flex-shrink: 0;
+}
+
+.dot.online {
+  background: #52ff9d;
+  box-shadow: 0 0 10px rgba(82, 255, 157, 0.8);
+}
+
+.srv-name {
+  font-weight: 900;
+}
+
+.srv-info {
+  margin-right: auto;
+  font-size: 13px;
+  color: #a795df;
+}
+
+.muted {
+  color: #a795df;
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
 }

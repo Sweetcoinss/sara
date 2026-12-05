@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261205c" />
-  <link rel="manifest" href="manifest.webmanifest?v=20261205c" />
+  <link rel="stylesheet" href="css/style.css?v=20261205d" />
+  <link rel="manifest" href="manifest.webmanifest?v=20261205d" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <script type="importmap">
@@ -29,13 +29,14 @@
 
   <div id="hud">
     <div id="hearts">💜💜💜</div>
-    <div id="score">0 / 9</div>
+    <div id="score">0</div>
   </div>
 
   <div id="hint">اجمعي رموز البرمجة وتجنّبي الأخطاء الحمراء!</div>
 
   <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
   <button id="jumpBtn" aria-label="قفز"><span class="jump-icon">⤴</span><span class="jump-text">قفز</span></button>
+  <button id="auraBtn" aria-label="هالة">💖</button>
   <div id="toast"></div>
 
   <div id="rotateOverlay">
@@ -45,19 +46,53 @@
     </div>
   </div>
 
+  <!-- شاشة البداية -->
   <div id="overlay" class="overlay">
     <div class="panel">
       <h1>مغامرة سارة<br /><span>في عالم البرمجة</span></h1>
-      <p>سارة مبرمجة صغيرة دخلت عالم الكود المكعّب! ساعديها على جمع رموز البرمجة المتناثرة، وتجنّبي الأخطاء (Bugs) الحمراء قبل أن تلتهمها.</p>
+      <p>عالم الكود المكعّب! اجمعي رموز البرمجة المتناثرة، وتجنّبي الأخطاء (Bugs) الحمراء — لعبة لا نهائية: كل ما تجمعين أكثر، تصعب أكثر!</p>
       <div class="controls">
         <div class="chip">🕹️ عصا التحكم للحركة</div>
         <div class="chip">⤴ زر القفز</div>
-        <div class="chip">💜 3 قلوب • 9 رموز</div>
+        <div class="chip">✨ زر الهالة</div>
       </div>
-      <button id="startBtn">ابدئي اللعبة 🚀</button>
+      <button id="startBtn">ابدأ اللعبة 🚀</button>
     </div>
   </div>
 
+  <!-- اختيار الشخصية -->
+  <div id="charOverlay" class="overlay hidden">
+    <div class="panel">
+      <h1>اختر شخصيتك</h1>
+      <div class="char-cards">
+        <button class="char-card selected" data-char="girl">
+          <span class="emoji">💜</span>
+          <span class="name">البنت</span>
+          <small>هالة الحب</small>
+        </button>
+        <button class="char-card" data-char="boy">
+          <span class="emoji">💙</span>
+          <span class="name">الولد</span>
+          <small>هالة النار</small>
+        </button>
+      </div>
+      <button id="charContinue">متابعة</button>
+    </div>
+  </div>
+
+  <!-- قائمة السيرفرات -->
+  <div id="serverOverlay" class="overlay hidden">
+    <div class="panel">
+      <h1>قائمة السيرفرات</h1>
+      <div id="serverList"></div>
+      <div class="row">
+        <button id="soloBtn" class="ghost">لعب فردي 🎮</button>
+        <button id="backBtn" class="ghost">رجوع</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نهاية الجولة -->
   <div id="endOverlay" class="overlay hidden">
     <div class="panel">
       <h1 id="endTitle"></h1>
@@ -66,6 +101,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=20261205c"></script>
+  <script type="module" src="js/main.js?v=20261205d"></script>
 </body>
 </html>

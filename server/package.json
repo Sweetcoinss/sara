@@ -1,0 +1,13 @@
+{
+  "name": "sara-game-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "سيرفر لعبة سارة: ملفات ثابتة + تعدد لاعبين عبر WebSocket",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

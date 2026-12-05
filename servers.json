@@ -1,0 +1,7 @@
+[
+  {
+    "name": "سيرفر جهازي",
+    "url": "ws://localhost:8787/ws",
+    "status": "http://localhost:8787/status"
+  }
+]
