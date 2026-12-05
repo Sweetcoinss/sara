@@ -107,20 +107,31 @@ body {
   position: fixed;
   bottom: calc(38px + env(safe-area-inset-bottom));
   right: calc(24px + env(safe-area-inset-right));
-  width: 84px;
-  height: 84px;
+  width: 88px;
+  height: 88px;
   padding: 0;
   border-radius: 50%;
-  font-size: 36px;
-  line-height: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0;
   z-index: 15;
   background: radial-gradient(circle at 35% 30%, rgba(126, 232, 255, 0.95), rgba(90, 60, 220, 0.95));
   color: #12052e;
   box-shadow: 0 4px 24px rgba(100, 180, 255, 0.5);
   touch-action: none;
+}
+
+.jump-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.jump-text {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.1;
 }
 
 #jumpBtn:active {
@@ -138,9 +149,14 @@ body {
     margin: -22px 0 0 -22px;
   }
   #jumpBtn {
-    width: 66px;
-    height: 66px;
-    font-size: 28px;
+    width: 70px;
+    height: 70px;
+  }
+  .jump-icon {
+    font-size: 25px;
+  }
+  .jump-text {
+    font-size: 11px;
   }
 }
 
