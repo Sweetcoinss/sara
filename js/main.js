@@ -51,6 +51,32 @@ function showToast(msg, ms = 2800) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
 }
 
+/* ==================== شاشة التحميل ==================== */
+const loadingOverlay = document.getElementById('loadingOverlay');
+const loadingBar = document.getElementById('loadingBar');
+const loadingText = document.getElementById('loadingText');
+const ASSET_TOTAL = 4; /* مجسمان + صورتان للمعرض */
+let assetsDone = 0;
+function assetDone() {
+  assetsDone++;
+  const pct = Math.min(100, Math.round((assetsDone / ASSET_TOTAL) * 100));
+  loadingBar.style.width = pct + '%';
+  loadingText.textContent = `جاري التحميل… ${pct}%`;
+  if (assetsDone >= ASSET_TOTAL) {
+    setTimeout(() => {
+      loadingOverlay.classList.add('hidden');
+      document.getElementById('overlay').classList.remove('hidden');
+    }, 300);
+  }
+}
+/* شبكة أمان: ما نخلّوش التحميل يعلّق للأبد */
+setTimeout(() => {
+  if (assetsDone < ASSET_TOTAL) {
+    loadingOverlay.classList.add('hidden');
+    document.getElementById('overlay').classList.remove('hidden');
+  }
+}, 60000);
+
 /* ==================== المشهد ==================== */
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -338,9 +364,12 @@ scene.add(roomGroup);
   const texLoader = new THREE.TextureLoader();
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.55 });
 
-  function addFrame(url, x, y, z, ry, size) {
-    const tex = texLoader.load(url);
-    tex.colorSpace = THREE.SRGBColorSpace;
+  const bdayTex1 = texLoader.load('assets/gallery/sarah-birthday-1.png', () => assetDone());
+  const bdayTex2 = texLoader.load('assets/gallery/sarah-birthday-2.png', () => assetDone());
+  bdayTex1.colorSpace = THREE.SRGBColorSpace;
+  bdayTex2.colorSpace = THREE.SRGBColorSpace;
+
+  function addFrame(tex, x, y, z, ry, size) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = ry;
@@ -354,14 +383,14 @@ scene.add(roomGroup);
     roomGroup.add(g);
   }
   /* الجدار الخلفي */
-  addFrame('assets/gallery/sarah-birthday-1.png', -2.8, 2.4, -6.9, 0, 2.6);
-  addFrame('assets/gallery/sarah-birthday-2.png', 2.8, 2.4, -6.9, 0, 2.6);
+  addFrame(bdayTex1, -2.8, 2.4, -6.9, 0, 2.6);
+  addFrame(bdayTex2, 2.8, 2.4, -6.9, 0, 2.6);
   /* الجانبان */
-  addFrame('assets/gallery/sarah-birthday-2.png', -6.9, 2.4, 0, Math.PI / 2, 2.2);
-  addFrame('assets/gallery/sarah-birthday-1.png', 6.9, 2.4, 0, -Math.PI / 2, 2.2);
+  addFrame(bdayTex2, -6.9, 2.4, 0, Math.PI / 2, 2.2);
+  addFrame(bdayTex1, 6.9, 2.4, 0, -Math.PI / 2, 2.2);
   /* الجدار الأمامي (بجانب المدخل) */
-  addFrame('assets/gallery/sarah-birthday-1.png', -4.2, 2.2, 6.9, Math.PI, 1.7);
-  addFrame('assets/gallery/sarah-birthday-2.png', 4.2, 2.2, 6.9, Math.PI, 1.7);
+  addFrame(bdayTex1, -4.2, 2.2, 6.9, Math.PI, 1.7);
+  addFrame(bdayTex2, 4.2, 2.2, 6.9, Math.PI, 1.7);
 }
 
 /* ==================== زينة عيد الميلاد ==================== */
@@ -743,9 +772,13 @@ function loadGlbCharacter(url, kind) {
 
       if (selectedChar === kind) applyCharacter(kind);
       showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : '🗡️ شخصية إنوياشا جاهزة!', 2500);
+      assetDone();
     },
     undefined,
-    () => showToast('تعذر تحميل المجسم')
+    () => {
+      showToast('تعذر تحميل المجسم');
+      assetDone();
+    }
   );
 }
 
@@ -1036,7 +1069,12 @@ function addRemote(p) {
   group.add(label);
   group.position.set(p.x || 0, p.y || 0, p.z || 0);
   scene.add(group);
-  remotes.set(p.id, { group, target: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), rot: p.rot || 0 });
+  remotes.set(p.id, {
+    group,
+    target: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0),
+    rot: p.rot || 0,
+    lastSeen: performance.now(),
+  });
 }
 
 function updateRemote(p) {
@@ -1046,6 +1084,7 @@ function updateRemote(p) {
   if (!r) return;
   r.target.set(p.x, p.y || 0, p.z);
   r.rot = p.rot;
+  r.lastSeen = performance.now();
 }
 
 function removeRemote(id) {
@@ -1479,6 +1518,15 @@ async function openServers() {
 
 async function joinServer(s) {
   try {
+    /* نظّف الاتصال القديم والأشباح قبل اتصال جديد */
+    if (network) {
+      network.close();
+      network = null;
+    }
+    for (const [id, r] of remotes) {
+      scene.remove(r.group);
+      remotes.delete(id);
+    }
     network = new Network();
     setupNetworkHandlers();
     await network.connect(s.url, playerName);
@@ -1900,7 +1948,13 @@ function animate() {
   }
 
   /* اللاعبون البعيدون */
-  for (const r of remotes.values()) {
+  const nowMs = performance.now();
+  for (const [id, r] of remotes) {
+    if (nowMs - r.lastSeen > 12000) {
+      scene.remove(r.group);
+      remotes.delete(id);
+      continue;
+    }
     r.group.position.lerp(r.target, 1 - Math.pow(0.001, dt));
     r.group.rotation.y += ((((r.rot - r.group.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
   }

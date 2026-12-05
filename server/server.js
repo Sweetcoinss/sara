@@ -81,9 +81,13 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 wss.on('connection', (ws) => {
   const id = nextId++;
   clients.set(id, { ws, state: null });
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
 
   ws.send(JSON.stringify({ type: 'welcome', id }));
-  ws.send(JSON.stringify({ type: 'snapshot', players: snapshot().filter((p) => p.id !== id) }));
+  ws.send(JSON.stringify({ type: 'snapshot', players: snapshot().filter((p) => p.id !== id && p.kind) }));
   broadcast({ type: 'join', id }, id);
 
   ws.on('message', (raw) => {
@@ -119,6 +123,21 @@ wss.on('connection', (ws) => {
     broadcast({ type: 'leave', id });
   });
 });
+
+/* نبض حياة: يطرد الاتصالات الميتة حتى ما تبقاش أشباح */
+const heartbeat = setInterval(() => {
+  for (const [id, c] of clients) {
+    if (c.ws.isAlive === false) {
+      c.ws.terminate();
+      clients.delete(id);
+      broadcast({ type: 'leave', id });
+      continue;
+    }
+    c.ws.isAlive = false;
+    c.ws.ping();
+  }
+}, 30000);
+wss.on('close', () => clearInterval(heartbeat));
 
 server.listen(PORT, () => {
   console.log(`\n🎮 سيرفر اللعبة شغال: http://localhost:${PORT}`);

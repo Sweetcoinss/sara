@@ -93,6 +93,23 @@ body {
   opacity: 1;
 }
 
+#loadingWrap {
+  width: min(70vw, 320px);
+  height: 12px;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(120, 200, 255, 0.35);
+  overflow: hidden;
+}
+
+#loadingBar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #7ee8ff, #b388ff);
+  transition: width 0.25s;
+}
+
 #hint {
   position: fixed;
   bottom: calc(16px + env(safe-area-inset-bottom));
