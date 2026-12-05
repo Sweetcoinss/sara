@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0620" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="لعبة ثلاثية الأبعاد خفيفة للهاتف: مغامرة سارة في عالم البرمجة" />
+  <title>مغامرة سارة في عالم البرمجة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="hearts">💜💜💜</div>
+    <div id="score">0 / 9</div>
+  </div>
+
+  <div id="hint">اجمعي رموز البرمجة وتجنّبي الأخطاء الحمراء!</div>
+
+  <div id="joystick" aria-hidden="true"><div id="stick"></div></div>
+
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <h1>مغامرة سارة<br /><span>في عالم البرمجة</span></h1>
+      <p>سارة مبرمجة صغيرة دخلت عالم الكود المكعّب! ساعديها على جمع رموز البرمجة المتناثرة، وتجنّبي الأخطاء (Bugs) الحمراء قبل أن تلتهمها.</p>
+      <div class="controls">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> أو الأسهم للحركة</div>
+        <div>على الهاتف: استخدمي عصا التحكم 🕹️</div>
+      </div>
+      <button id="startBtn">ابدئي اللعبة 🚀</button>
+    </div>
+  </div>
+
+  <div id="endOverlay" class="overlay hidden">
+    <div class="panel">
+      <h1 id="endTitle"></h1>
+      <p id="endText"></p>
+      <button id="restartBtn">لعبة جديدة 🔄</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

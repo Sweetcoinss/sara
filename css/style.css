@@ -1,0 +1,213 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0620;
+  font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ==================== HUD ==================== */
+#hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 14px calc(18px + env(safe-area-inset-left));
+  pointer-events: none;
+  z-index: 10;
+}
+
+#hearts {
+  font-size: clamp(20px, 5vw, 28px);
+  letter-spacing: 4px;
+  filter: drop-shadow(0 0 8px rgba(255, 100, 210, 0.8));
+}
+
+#score {
+  font-size: clamp(16px, 4vw, 22px);
+  font-weight: 900;
+  color: #9ae6ff;
+  background: rgba(20, 10, 45, 0.6);
+  border: 1px solid rgba(120, 200, 255, 0.35);
+  padding: 5px 16px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+#hint {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  color: #b9a6ff;
+  font-size: 15px;
+  opacity: 0.85;
+  pointer-events: none;
+  text-align: center;
+  width: min(90vw, 640px);
+  z-index: 9;
+}
+
+/* ==================== عصا التحكم (هاتف) ==================== */
+#joystick {
+  position: fixed;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  left: calc(22px + env(safe-area-inset-left));
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(90, 60, 180, 0.25), rgba(40, 25, 90, 0.45));
+  border: 2px solid rgba(150, 110, 255, 0.4);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 15;
+  display: none;
+  touch-action: none;
+}
+
+#stick {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #b388ff, #6a3df0);
+  box-shadow: 0 4px 18px rgba(140, 90, 255, 0.6);
+  touch-action: none;
+  will-change: transform;
+}
+
+@media (pointer: coarse) {
+  #joystick {
+    display: block;
+  }
+  #hint {
+    display: none;
+  }
+}
+
+/* ==================== النوافذ المنبثقة ==================== */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(30, 15, 70, 0.55), rgba(5, 2, 15, 0.88));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.panel {
+  max-width: 560px;
+  width: 100%;
+  max-height: 92dvh;
+  overflow-y: auto;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(40, 22, 90, 0.88), rgba(15, 8, 40, 0.92));
+  border: 1px solid rgba(140, 100, 255, 0.35);
+  border-radius: 28px;
+  padding: clamp(24px, 6vw, 44px) clamp(20px, 6vw, 36px);
+  box-shadow: 0 0 60px rgba(120, 60, 255, 0.35), inset 0 0 40px rgba(80, 40, 180, 0.15);
+}
+
+.panel h1 {
+  font-size: clamp(26px, 7vw, 46px);
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.35;
+  text-shadow: 0 0 24px rgba(160, 100, 255, 0.8);
+}
+
+.panel h1 span {
+  color: #7ee8ff;
+  font-size: 0.7em;
+}
+
+.panel p {
+  color: #cfc3f5;
+  margin: clamp(12px, 3vw, 18px) 0 clamp(16px, 3vw, 22px);
+  font-size: clamp(14px, 4vw, 17px);
+  line-height: 1.9;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #a795df;
+  margin-bottom: clamp(18px, 4vw, 26px);
+  font-size: clamp(13px, 3.6vw, 15px);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 32px;
+  padding: 3px 8px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(180, 150, 255, 0.4);
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  color: #e6dcff;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+button {
+  font-family: inherit;
+  font-size: clamp(17px, 4.6vw, 20px);
+  font-weight: 900;
+  color: #12052e;
+  background: linear-gradient(135deg, #7ee8ff, #b388ff);
+  border: none;
+  border-radius: 999px;
+  padding: 14px 44px;
+  min-height: 52px;
+  cursor: pointer;
+  box-shadow: 0 8px 30px rgba(120, 80, 255, 0.5);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+button:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 12px 40px rgba(120, 80, 255, 0.7);
+}
+
+button:active {
+  transform: scale(0.97);
+}
