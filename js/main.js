@@ -5,6 +5,8 @@ const WORLD_RADIUS = 17;
 const TOTAL_CRYSTALS = 9;
 const MAX_HEARTS = 3;
 const SPEED = 7;
+const GRAVITY = -26;
+const JUMP_VELOCITY = 9.5;
 
 const SYMBOLS = ['{ }', '</>', ';', '( )', '=>', '#', '[ ]', '&&', '0/1'];
 const CRYSTAL_COLORS = [0x00e5ff, 0xff4dd2, 0xffd740, 0x69f0ae, 0xb388ff, 0xff8a65, 0x40c4ff, 0xf06292, 0xccff90];
@@ -180,10 +182,18 @@ scene.add(sara);
 const keys = {};
 window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+  if (e.key === ' ' && !e.repeat) jumpQueued = 0.15;
   keys[e.key.toLowerCase()] = true;
 });
 window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase()] = false;
+});
+
+/* زر القفز على الهاتف */
+const jumpBtn = document.getElementById('jumpBtn');
+jumpBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  jumpQueued = 0.15;
 });
 
 /* عصا التحكم اللمسية */
@@ -322,6 +332,23 @@ function burst(pos, color, n = 12) {
   }
 }
 
+function dustBurst() {
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: 0x9a7dff, transparent: true }));
+    m.position.set(
+      sara.position.x + (Math.random() - 0.5) * 0.6,
+      0.06,
+      sara.position.z + (Math.random() - 0.5) * 0.6
+    );
+    scene.add(m);
+    particles.push({
+      mesh: m,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3),
+      life: 0.5,
+    });
+  }
+}
+
 function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -368,6 +395,11 @@ function vibrate(ms) {
 /* ==================== حالة اللعبة ==================== */
 const state = { mode: 'menu', score: 0, hearts: MAX_HEARTS, invuln: 0, time: 0 };
 const vel = new THREE.Vector3();
+let vy = 0;
+let height = 0;
+let onGround = true;
+let jumpQueued = 0;
+let jumpSquash = 0;
 
 function updateHUD() {
   scoreEl.textContent = `${state.score} / ${TOTAL_CRYSTALS}`;
@@ -395,8 +427,14 @@ function resetGame() {
   bugs.forEach(placeBug);
   sara.position.set(0, 0, 0);
   sara.rotation.y = 0;
+  sara.scale.set(1, 1, 1);
   sara.visible = true;
   vel.set(0, 0, 0);
+  vy = 0;
+  height = 0;
+  onGround = true;
+  jumpQueued = 0;
+  jumpSquash = 0;
   updateHUD();
 }
 
@@ -471,7 +509,52 @@ function updateSara(dt) {
     sara.rotation.y = dampAngle(sara.rotation.y, Math.atan2(vel.x, vel.z), 14, dt);
   }
 
-  sara.position.y = Math.abs(Math.sin(performance.now() * 0.012)) * 0.1 * Math.min(1, vel.length() / SPEED);
+  /* ===== الفيزياء: الجاذبية والقفز ===== */
+  jumpQueued = Math.max(0, jumpQueued - dt);
+  if (jumpQueued > 0 && onGround) {
+    vy = JUMP_VELOCITY;
+    onGround = false;
+    jumpQueued = 0;
+    beep(440, 0.08, 'square', 0.07);
+    beep(660, 0.1, 'square', 0.05, 0.05);
+  }
+
+  vy += GRAVITY * dt;
+  height += vy * dt;
+
+  if (height <= 0) {
+    if (!onGround && vy < -4) {
+      jumpSquash = 0.18;
+      dustBurst();
+      vibrate(15);
+      beep(120, 0.08, 'sine', 0.08);
+    }
+    height = 0;
+    vy = 0;
+    onGround = true;
+  } else {
+    onGround = false;
+  }
+
+  /* الحركة الظاهرية: ارتفاع القفزة + اهتزاز المشي */
+  const bob =
+    onGround && vel.length() > 0.5
+      ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.1 * Math.min(1, vel.length() / SPEED)
+      : 0;
+  sara.position.y = height + bob;
+
+  /* تمطيط وانضغاط */
+  jumpSquash = Math.max(0, jumpSquash - dt);
+  let stretch = 0;
+  if (!onGround) stretch = Math.max(-0.16, Math.min(0.22, vy * 0.022));
+  let sx = 1 - stretch * 0.5;
+  let sy = 1 + stretch;
+  if (jumpSquash > 0) {
+    const p = jumpSquash / 0.18;
+    sy = 1 - 0.25 * p;
+    sx = 1 + 0.2 * p;
+  }
+  sara.scale.set(sx, sy, sx);
 }
 
 function updateBugs(dt) {
@@ -519,7 +602,7 @@ function checkCollisions() {
     for (const b of bugs) {
       const dx = b.position.x - sara.position.x;
       const dz = b.position.z - sara.position.z;
-      if (dx * dx + dz * dz < 1.1 * 1.1) {
+      if (dx * dx + dz * dz < 1.1 * 1.1 && height < 1.1) {
         state.hearts--;
         state.invuln = 2;
         beep(140, 0.3, 'sawtooth', 0.2);
@@ -584,9 +667,9 @@ function animate() {
 
   updateParticles(dt);
 
-  const camTarget = new THREE.Vector3(sara.position.x, camOffset.y, sara.position.z + camOffset.z);
+  const camTarget = new THREE.Vector3(sara.position.x, camOffset.y + height * 0.35, sara.position.z + camOffset.z);
   camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
-  camera.lookAt(sara.position.x, 1.2, sara.position.z);
+  camera.lookAt(sara.position.x, 1.2 + height * 0.5, sara.position.z);
 
   renderer.render(scene, camera);
 }

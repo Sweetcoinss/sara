@@ -104,9 +104,36 @@ body {
   will-change: transform;
 }
 
+#jumpBtn {
+  position: fixed;
+  bottom: calc(38px + env(safe-area-inset-bottom));
+  right: calc(24px + env(safe-area-inset-right));
+  width: 84px;
+  height: 84px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 36px;
+  line-height: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 15;
+  background: radial-gradient(circle at 35% 30%, rgba(126, 232, 255, 0.95), rgba(90, 60, 220, 0.95));
+  color: #12052e;
+  box-shadow: 0 4px 24px rgba(100, 180, 255, 0.5);
+  touch-action: none;
+}
+
+#jumpBtn:active {
+  transform: scale(0.92);
+}
+
 @media (pointer: coarse) {
   #joystick {
     display: block;
+  }
+  #jumpBtn {
+    display: flex;
   }
   #hint {
     display: none;
