@@ -45,8 +45,8 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0620);
-scene.fog = new THREE.Fog(0x0b0620, 18, 46);
+scene.background = new THREE.Color(0x2a1b44);
+scene.fog = new THREE.Fog(0x7a4a7d, 22, 70);
 
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
 const camOffset = new THREE.Vector3(0, 7.5, 11);
@@ -63,17 +63,45 @@ const cyanLight = new THREE.PointLight(0x00e5ff, 25, 40);
 cyanLight.position.set(9, 4, 7);
 scene.add(cyanLight);
 
-/* ==================== الأرضية ==================== */
+/* ==================== الأرضية الملوّنة ==================== */
+function groundTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#2d2152';
+  x.fillRect(0, 0, 256, 256);
+  const palette = ['#332659', '#2a1e4a', '#3a2d68', '#2f2354', '#413474'];
+  for (let ty = 0; ty < 8; ty++) {
+    for (let tx = 0; tx < 8; tx++) {
+      x.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+      x.fillRect(tx * 32, ty * 32, 32, 32);
+      if (Math.random() < 0.3) {
+        x.fillStyle = 'rgba(126, 232, 255, 0.08)';
+        x.fillRect(tx * 32 + 8, ty * 32 + 8, 16, 16);
+      }
+      if (Math.random() < 0.2) {
+        x.fillStyle = 'rgba(255, 110, 200, 0.07)';
+        x.fillRect(tx * 32 + 4, ty * 32 + 20, 10, 6);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(24, 24);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(80, 64),
-  new THREE.MeshStandardMaterial({ color: 0x140b2e, roughness: 0.85, metalness: 0.35 })
+  new THREE.CircleGeometry(90, 64),
+  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.9, metalness: 0.15 })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
-const grid = new THREE.GridHelper(120, 120, 0x6a4dff, 0x2a1f55);
+const grid = new THREE.GridHelper(120, 120, 0x8a6dff, 0x4a3a7a);
 grid.position.y = 0.02;
-grid.material.opacity = 0.5;
+grid.material.opacity = 0.25;
 grid.material.transparent = true;
 scene.add(grid);
 
@@ -92,9 +120,54 @@ for (let i = 0; i < starCount; i++) {
 starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
 const stars = new THREE.Points(
   starGeo,
-  new THREE.PointsMaterial({ color: 0xb9a6ff, size: 0.18, transparent: true, opacity: 0.8 })
+  new THREE.PointsMaterial({ color: 0xffe9ff, size: 0.22, transparent: true, opacity: 0.9, fog: false })
 );
 scene.add(stars);
+
+/* ==================== السماء المتدرجة ==================== */
+function skyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 256;
+  const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#1b1240');
+  gr.addColorStop(0.45, '#4a2a6e');
+  gr.addColorStop(0.62, '#8a4d8a');
+  gr.addColorStop(0.75, '#5a3a72');
+  gr.addColorStop(1, '#2a1b44');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 16, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(120, 32, 16),
+  new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, fog: false })
+);
+scene.add(sky);
+
+/* ==================== جبال الأفق ==================== */
+const mountains = new THREE.Group();
+{
+  const mountainMat = new THREE.MeshStandardMaterial({ color: 0x342558, roughness: 1 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x5a4480, roughness: 1 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+    const r = 58 + Math.random() * 10;
+    const h = 10 + Math.random() * 12;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(9 + Math.random() * 7, h, 5), mountainMat);
+    m.position.set(Math.cos(a) * r, h / 2 - 0.5, Math.sin(a) * r);
+    m.rotation.y = Math.random() * Math.PI;
+    mountains.add(m);
+    const capM = new THREE.Mesh(new THREE.ConeGeometry(3 + Math.random() * 2, h * 0.25, 5), capMat);
+    capM.position.set(m.position.x, h - h * 0.12, m.position.z);
+    mountains.add(capM);
+  }
+}
+scene.add(mountains);
 
 /* ==================== نصوص طائرة ==================== */
 function makeTextSprite(text, color = '#9ae6ff', size = 0.9) {
@@ -142,19 +215,49 @@ scene.add(propGroup);
 const props = [];
 const propCenter = new THREE.Vector3(0, 0, 0);
 
-for (let i = 0; i < 26; i++) {
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x352a5e, roughness: 0.95 });
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x3a2a4e, roughness: 0.9 });
+
+function makeProp(i) {
   const g = new THREE.Group();
   const c = propColors[i % propColors.length];
-  const h = 0.6 + Math.random() * 2.2;
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1b1233, roughness: 0.8 });
-  const glowMat2 = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.4 });
-  g.add(mkBox(0.5 + Math.random() * 0.6, h, 0.5 + Math.random() * 0.6, bodyMat, 0, h / 2, 0));
-  const top = new THREE.Mesh(new THREE.OctahedronGeometry(0.25, 0), glowMat2);
-  top.position.y = h + 0.3;
-  g.add(top);
-  g.userData.top = top;
-  propGroup.add(g);
-  props.push(g);
+  const glow = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.4 });
+  const kind = i % 3;
+
+  if (kind === 0) {
+    /* شجرة نيون */
+    g.add(mkBox(0.24, 1.4, 0.24, woodMat, 0, 0.7, 0));
+    const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), glow);
+    leaves.position.y = 1.7;
+    g.add(leaves);
+    const leaves2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), glow);
+    leaves2.position.set(0.35, 1.35, 0.2);
+    g.add(leaves2);
+  } else if (kind === 1) {
+    /* صخرة بكريستال */
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + Math.random() * 0.5, 0), rockMat);
+    r.position.y = 0.4;
+    r.scale.y = 0.7;
+    r.rotation.y = Math.random() * Math.PI;
+    g.add(r);
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glow);
+    tip.position.set(0.2, 1.0, 0.1);
+    g.add(tip);
+  } else {
+    /* بوابة قوس */
+    g.add(mkBox(0.28, 2.2, 0.28, rockMat, -0.9, 1.1, 0));
+    g.add(mkBox(0.28, 2.2, 0.28, rockMat, 0.9, 1.1, 0));
+    g.add(mkBox(2.2, 0.26, 0.32, glow, 0, 2.25, 0));
+    g.add(mkBox(0.2, 0.6, 0.2, rockMat, -0.9, 2.6, 0));
+    g.add(mkBox(0.2, 0.6, 0.2, rockMat, 0.9, 2.6, 0));
+  }
+  return g;
+}
+
+for (let i = 0; i < 26; i++) {
+  const p = makeProp(i);
+  propGroup.add(p);
+  props.push(p);
 }
 
 function layProps(center) {
@@ -1052,16 +1155,18 @@ function animate() {
     }
   });
 
-  /* عالم مفتوح لا نهائي: الأرض والشبكة والنجوم تتبع اللاعب */
-  ground.position.x = player.position.x;
-  ground.position.z = player.position.z;
+  /* عالم مفتوح لا نهائي: السماء والجبال والأرض تتبع اللاعب */
+  sky.position.set(player.position.x, 0, player.position.z);
+  mountains.position.set(player.position.x, 0, player.position.z);
+  const tile = 7.5;
+  ground.position.x = Math.round(player.position.x / tile) * tile;
+  ground.position.z = Math.round(player.position.z / tile) * tile;
   grid.position.x = Math.round(player.position.x);
   grid.position.z = Math.round(player.position.z);
   stars.position.x = player.position.x;
   stars.position.z = player.position.z;
 
   if (player.position.distanceTo(propCenter) > 12) layProps(player.position);
-  props.forEach((p) => { p.userData.top.rotation.y += dt * 1.5; });
 
   crystals.forEach((c) => {
     if (c.userData.collected) return;
