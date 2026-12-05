@@ -444,14 +444,14 @@ scene.add(roomGroup);
     roomGroup.add(g);
   }
   /* الجدار الخلفي */
-  addFrame(bdayTex1, -2.8, 2.4, -6.9, 0, 2.6);
-  addFrame(bdayTex2, 2.8, 2.4, -6.9, 0, 2.6);
+  addFrame(bdayTex1, -3.0, 2.5, -6.9, 0, 2.4);
+  addFrame(bdayTex2, 3.0, 2.5, -6.9, 0, 2.4);
   /* الجانبان */
-  addFrame(bdayTex2, -6.9, 2.4, 0, Math.PI / 2, 2.2);
-  addFrame(bdayTex1, 6.9, 2.4, 0, -Math.PI / 2, 2.2);
+  addFrame(bdayTex2, -6.9, 2.4, 0, Math.PI / 2, 2.0);
+  addFrame(bdayTex1, 6.9, 2.4, 0, -Math.PI / 2, 2.0);
   /* الجدار الأمامي (بجانب المدخل) */
-  addFrame(bdayTex1, -4.2, 2.2, 6.9, Math.PI, 1.7);
-  addFrame(bdayTex2, 4.2, 2.2, 6.9, Math.PI, 1.7);
+  addFrame(bdayTex1, -4.6, 2.2, 6.9, Math.PI, 1.6);
+  addFrame(bdayTex2, 4.6, 2.2, 6.9, Math.PI, 1.6);
 }
 
 /* ==================== زينة عيد الميلاد ==================== */
@@ -608,37 +608,25 @@ const partyFlames = [];
     });
     const digits = { 2: ['111', '001', '111', '100', '111'], 6: ['111', '100', '111', '101', '111'] };
     const topper = new THREE.Group();
-    topper.position.set(0, 1.9, 2);
-    let dx = -0.25;
+    topper.position.set(0, 2.05, 2);
+    let dx = -0.32;
     for (const ch of ['2', '6']) {
       const rows = digits[ch];
       for (let r = 0; r < rows.length; r++) {
         for (let k = 0; k < 3; k++) {
           if (rows[r][k] === '1') {
-            const cell = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), topperMat);
-            cell.position.set(dx + k * 0.1, 0.2 - r * 0.1, 0);
+            const cell = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.07), topperMat);
+            cell.position.set(dx + k * 0.13, 0.26 - r * 0.13, 0);
             topper.add(cell);
           }
         }
       }
-      dx += 0.42;
+      dx += 0.55;
     }
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.65, 6), topperMat);
-    stick.position.set(0, -0.33, 0);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.8, 6), topperMat);
+    stick.position.set(0, -0.4, 0);
     topper.add(stick);
     roomGroup.add(topper);
-  }
-
-  /* الشرائط الملونة
- */
-  for (let i = 0; i < 4; i++) {
-    const streamer = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 1.6, 6),
-      new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.6 })
-    );
-    streamer.position.set(-3.5 + i * 2.3, 2.6, -4.7);
-    streamer.rotation.z = 0.25 + Math.random() * 0.3;
-    roomGroup.add(streamer);
   }
 
   /* أعلام معلقة (bunting) على الجدار الأمامي */
