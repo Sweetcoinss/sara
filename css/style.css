@@ -25,6 +25,14 @@ body {
   touch-action: none;
 }
 
+#vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 10, 40, 0.22) 100%);
+}
+
 /* ==================== HUD ==================== */
 #hud {
   position: fixed;

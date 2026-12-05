@@ -52,6 +52,8 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffffff);
@@ -63,6 +65,7 @@ const menuCamOffset = new THREE.Vector3(0, 5, 7);
 camera.position.set(0, 8, 12);
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 0.45));
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
 dirLight.position.set(6, 14, 8);
 scene.add(dirLight);
@@ -74,12 +77,77 @@ cyanLight.position.set(9, 4, 7);
 scene.add(cyanLight);
 
 /* ==================== الأرضية ==================== */
+function groundTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f2f2fa';
+  x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = Math.random() < 0.5 ? 'rgba(180, 180, 220, 0.10)' : 'rgba(255, 255, 255, 0.35)';
+    const s = 1 + Math.random() * 3;
+    x.fillRect(Math.random() * 256, Math.random() * 256, s, s);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(18, 18);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(21, 64),
-  new THREE.MeshStandardMaterial({ color: 0xf2f2fa, roughness: 0.9, metalness: 0.05 })
+  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.9, metalness: 0.05 })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
+
+/* ==================== قبة السماء ==================== */
+function skyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 256;
+  const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#eef4ff');
+  gr.addColorStop(0.5, '#ffffff');
+  gr.addColorStop(0.72, '#fdf6fb');
+  gr.addColorStop(1, '#f2f2f8');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 16, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(120, 24, 12),
+  new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, fog: false })
+);
+scene.add(skyDome);
+
+/* ظل ناعم تحت الشخصية */
+function blobShadow(radius = 0.5) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.35)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 2, radius * 2),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.01;
+  return m;
+}
+
+const playerShadow = blobShadow();
+scene.add(playerShadow);
 
 /* ==================== النجوم ==================== */
 const starGeo = new THREE.BufferGeometry();
@@ -1736,6 +1804,11 @@ function animate() {
 
   player.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
   player.userData.ring.rotation.z += dt * 2;
+
+  /* ظل ناعم يتبع اللاعب */
+  playerShadow.position.set(player.position.x, 0.01, player.position.z);
+  playerShadow.scale.setScalar(Math.max(0.45, 1 - height * 0.3));
+  skyDome.position.set(player.position.x, 0, player.position.z);
 
   updateParticles(dt);
   if (insideRoom) updateParty(t, dt);
