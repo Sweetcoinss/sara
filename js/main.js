@@ -692,12 +692,13 @@ async function loadServers() {
       status: custom.replace(/^ws/, 'http').replace(/\/ws$/, '') + '/status',
     });
   }
-  /* نفس السيرفر إذا كانت الصفحة مفتوحة منه */
-  if (location.port === '8787') {
+  /* نفس السيرفر إذا كانت الصفحة مفتوحة منه (محلياً أو عبر نفق) */
+  if (location.protocol.startsWith('http') && !location.hostname.endsWith('github.io')) {
+    const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
     servers.unshift({
       name: 'سيرفر هذا الجهاز',
-      url: `ws://${location.hostname}:8787/ws`,
-      status: `http://${location.hostname}:8787/status`,
+      url: `${wsProto}://${location.host}/ws`,
+      status: `${location.origin}/status`,
     });
   }
 }
