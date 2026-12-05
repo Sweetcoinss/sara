@@ -3,7 +3,6 @@ import { buildGirl, buildBoy } from './characters.js';
 import { Network, checkServer } from './net.js';
 
 /* ==================== إعدادات اللعبة ==================== */
-const WORLD_RADIUS = 17;
 const MAX_HEARTS = 5;
 const SPEED = 7;
 const GRAVITY = -26;
@@ -66,13 +65,13 @@ scene.add(cyanLight);
 
 /* ==================== الأرضية ==================== */
 const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(21, 64),
+  new THREE.CircleGeometry(80, 64),
   new THREE.MeshStandardMaterial({ color: 0x140b2e, roughness: 0.85, metalness: 0.35 })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
-const grid = new THREE.GridHelper(42, 42, 0x6a4dff, 0x2a1f55);
+const grid = new THREE.GridHelper(120, 120, 0x6a4dff, 0x2a1f55);
 grid.position.y = 0.02;
 grid.material.opacity = 0.5;
 grid.material.transparent = true;
@@ -129,6 +128,46 @@ for (let i = 0; i < 16; i++) {
   scene.add(sp);
   floaters.push(sp);
 }
+
+/* ==================== ديكورات العالم المفتوح ==================== */
+const mkBox = (w, h, d, m, x = 0, y = 0, z = 0) => {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  b.position.set(x, y, z);
+  return b;
+};
+
+const propColors = [0x7c4dff, 0x00e5ff, 0xff4dd2, 0x69f0ae, 0xffd740];
+const propGroup = new THREE.Group();
+scene.add(propGroup);
+const props = [];
+const propCenter = new THREE.Vector3(0, 0, 0);
+
+for (let i = 0; i < 26; i++) {
+  const g = new THREE.Group();
+  const c = propColors[i % propColors.length];
+  const h = 0.6 + Math.random() * 2.2;
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1b1233, roughness: 0.8 });
+  const glowMat2 = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.4 });
+  g.add(mkBox(0.5 + Math.random() * 0.6, h, 0.5 + Math.random() * 0.6, bodyMat, 0, h / 2, 0));
+  const top = new THREE.Mesh(new THREE.OctahedronGeometry(0.25, 0), glowMat2);
+  top.position.y = h + 0.3;
+  g.add(top);
+  g.userData.top = top;
+  propGroup.add(g);
+  props.push(g);
+}
+
+function layProps(center) {
+  props.forEach((p, i) => {
+    const a = (i / props.length) * Math.PI * 2 + Math.random() * 0.6;
+    const r = 14 + Math.random() * 30;
+    p.position.set(center.x + Math.cos(a) * r, 0, center.z + Math.sin(a) * r);
+    p.rotation.y = Math.random() * Math.PI * 2;
+    p.scale.setScalar(0.7 + Math.random() * 0.8);
+  });
+  propCenter.copy(center);
+}
+layProps(new THREE.Vector3(0, 0, 0));
 
 /* ==================== اللاعب ==================== */
 const player = new THREE.Group();
@@ -795,12 +834,6 @@ function updateSara(dt, t) {
   player.position.x += vel.x * dt;
   player.position.z += vel.z * dt;
 
-  const d = Math.hypot(player.position.x, player.position.z);
-  if (d > WORLD_RADIUS) {
-    player.position.x *= WORLD_RADIUS / d;
-    player.position.z *= WORLD_RADIUS / d;
-  }
-
   if (vel.lengthSq() > 0.05) {
     player.rotation.y = dampAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 14, dt);
   }
@@ -932,11 +965,14 @@ function updateBugs(dt) {
     }
     b.position.addScaledVector(u.dir, u.speed * mult * dt);
 
-    const d = Math.hypot(b.position.x, b.position.z);
-    if (d > WORLD_RADIUS - 1) {
-      b.position.x *= (WORLD_RADIUS - 1) / d;
-      b.position.z *= (WORLD_RADIUS - 1) / d;
-      u.dir.set(-b.position.x + (Math.random() - 0.5) * 4, 0, -b.position.z + (Math.random() - 0.5) * 4).normalize();
+    const dx = b.position.x - player.position.x;
+    const dz = b.position.z - player.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 26) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 8 + Math.random() * 12;
+      b.position.set(player.position.x + Math.cos(a) * r, 0.7, player.position.z + Math.sin(a) * r);
+      u.dir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
     }
 
     b.position.y = 0.7 + Math.sin(performance.now() * 0.006 + u.speed * 3) * 0.12;
@@ -1008,7 +1044,24 @@ function animate() {
 
   floaters.forEach((f) => {
     f.position.y = f.userData.baseY + Math.sin(t * f.userData.speed + f.userData.phase) * 0.4;
+    if (f.position.distanceTo(player.position) > 45) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 14 + Math.random() * 14;
+      f.position.set(player.position.x + Math.cos(a) * r, 3 + Math.random() * 6, player.position.z + Math.sin(a) * r);
+      f.userData.baseY = f.position.y;
+    }
   });
+
+  /* عالم مفتوح لا نهائي: الأرض والشبكة والنجوم تتبع اللاعب */
+  ground.position.x = player.position.x;
+  ground.position.z = player.position.z;
+  grid.position.x = Math.round(player.position.x);
+  grid.position.z = Math.round(player.position.z);
+  stars.position.x = player.position.x;
+  stars.position.z = player.position.z;
+
+  if (player.position.distanceTo(propCenter) > 12) layProps(player.position);
+  props.forEach((p) => { p.userData.top.rotation.y += dt * 1.5; });
 
   crystals.forEach((c) => {
     if (c.userData.collected) return;
@@ -1030,7 +1083,7 @@ function animate() {
         const c = respawnQueue[i].group;
         const a = Math.random() * Math.PI * 2;
         const r = 4.5 + Math.random() * 8;
-        c.position.set(Math.cos(a) * r, 1.1, Math.sin(a) * r);
+        c.position.set(player.position.x + Math.cos(a) * r, 1.1, player.position.z + Math.sin(a) * r);
         c.userData.baseY = 1.1;
         c.userData.collected = false;
         c.visible = true;
