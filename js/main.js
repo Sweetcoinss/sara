@@ -1284,10 +1284,11 @@ function updateSara(dt, t) {
 
   let target;
   if (firstPerson) {
-    /* منظور أول: يمين/يسار يدوّر، فوق/تحت يتقدم/يتراجع */
-    player.rotation.y -= x * dt * 2.8;
+    /* منظور أول: التدوير باللمس (سحب الإصبع)، العصا للحركة فقط */
     const fwd = -z;
     target = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)).multiplyScalar(SPEED * fwd);
+    const right = new THREE.Vector3(Math.cos(player.rotation.y), 0, -Math.sin(player.rotation.y));
+    target.addScaledVector(right, x * SPEED);
   } else {
     target = new THREE.Vector3(x, 0, z).multiplyScalar(SPEED);
   }
