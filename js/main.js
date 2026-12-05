@@ -1295,6 +1295,7 @@ function beginPlay() {
   serverOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   previews.visible = false;
+  rotateBtn2.style.display = 'none';
   resetGame();
   state.mode = 'playing';
   guideEl.classList.add('show');
@@ -1313,6 +1314,7 @@ function lose() {
   endTitle.textContent = 'انتهت الجولة! 😅';
   endText.textContent = `جمعت ${state.score} رمزاً — أفضل نتيجة لك: ${state.best}. جرّب مرة أخرى!`;
   endOverlay.classList.remove('hidden');
+  rotateBtn2.style.display = '';
   vibrate(200);
   [392, 330, 262, 196].forEach((f, i) => beep(f, 0.2, 'sawtooth', 0.12, i * 0.15));
 }
@@ -1326,14 +1328,17 @@ startBtn.addEventListener('click', () => {
 /* زر قلب الهاتف */
 const rotateBtn = document.getElementById('rotateBtn');
 const rotateOverlay = document.getElementById('rotateOverlay');
-rotateBtn.addEventListener('click', () => {
+const rotateBtn2 = document.getElementById('rotateBtn2');
+function tryRotate() {
   rotateOverlay.classList.add('dismissed');
   initAudio();
   if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
   if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(() => {});
   }
-});
+}
+rotateBtn.addEventListener('click', tryRotate);
+rotateBtn2.addEventListener('click', tryRotate);
 restartBtn.addEventListener('click', beginPlay);
 
 /* اختيار الشخصية */
