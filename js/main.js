@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { buildGirl, buildBoy } from './characters.js';
 
 /* ==================== إعدادات اللعبة ==================== */
@@ -147,11 +148,14 @@ function applyCharacter(kind) {
     if (child !== ring) player.remove(child);
   }
   let model;
-  if (kind === 'inuyasha' && inuyashaModel) model = inuyashaModel.clone(true);
+  if (kind === 'inuyasha' && inuyashaModel) model = skeletonClone(inuyashaModel);
   else model = kind === 'boy' ? buildBoy() : buildGirl();
   player.add(model);
   player.userData.parts = model.userData.parts || null;
   player.userData.model = model;
+  player.userData.rig = model.getObjectByName('legL')
+    ? { legL: model.getObjectByName('legL'), legR: model.getObjectByName('legR') }
+    : null;
   auraKind = kind === 'boy' || kind === 'inuyasha' ? 'fire' : 'love';
   auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
   auraBtn.classList.toggle('fire', auraKind === 'fire');
@@ -173,11 +177,75 @@ previews.add(previewGirl, previewBoy, previewInu);
 applyCharacter('girl');
 player.visible = false;
 
+/* بناء هيكل عظمي جزئي (الحوض + الأرجل) لمجسم ثابت */
+function rigLowerBody(mesh) {
+  const geo = mesh.geometry;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const y0 = bb.min.y;
+  const h = bb.max.y - y0;
+  const hipY = y0 + h * 0.45;
+
+  const root = new THREE.Bone();
+  root.name = 'rigRoot';
+  root.position.set(0, hipY, 0);
+  const legL = new THREE.Bone();
+  legL.name = 'legL';
+  legL.position.set(0.08, 0, 0);
+  const legR = new THREE.Bone();
+  legR.name = 'legR';
+  legR.position.set(-0.08, 0, 0);
+  root.add(legL, legR);
+
+  const pos = geo.attributes.position;
+  const n = pos.count;
+  const skinIndex = new Uint16Array(n * 4);
+  const skinWeight = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    if (y >= hipY) {
+      skinIndex[i * 4] = 0;
+      skinWeight[i * 4] = 1;
+      continue;
+    }
+    const t = Math.min(1, (hipY - y) / Math.max(0.001, hipY - y0));
+    const s = THREE.MathUtils.smoothstep(x, -0.12, 0.12);
+    skinIndex[i * 4] = 0;
+    skinWeight[i * 4] = 1 - t;
+    skinIndex[i * 4 + 1] = 1;
+    skinWeight[i * 4 + 1] = (1 - s) * t;
+    skinIndex[i * 4 + 2] = 2;
+    skinWeight[i * 4 + 2] = s * t;
+  }
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+
+  const skeleton = new THREE.Skeleton([root, legL, legR]);
+  const skinned = new THREE.SkinnedMesh(geo, mesh.material);
+  skinned.frustumCulled = false;
+  skinned.add(root);
+  skinned.bind(skeleton);
+  return skinned;
+}
+
 /* تحميل مجسم إنوياشا */
 new GLTFLoader().load(
   'assets/models/inuyasha.glb',
   (gltf) => {
     const model = gltf.scene;
+
+    /* تجهيز الأرجل بعظام قبل قياس الحجم */
+    let srcMesh = null;
+    model.traverse((o) => {
+      if (o.isMesh && !srcMesh) srcMesh = o;
+    });
+    if (srcMesh) {
+      const skinned = rigLowerBody(srcMesh);
+      srcMesh.parent.add(skinned);
+      srcMesh.parent.remove(srcMesh);
+    }
+
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const s = 1.6 / Math.max(size.y, 0.001);
@@ -189,7 +257,7 @@ new GLTFLoader().load(
     model.position.x -= center.x;
     model.position.z -= center.z;
     inuyashaModel = model;
-    previewInu.add(model.clone(true));
+    previewInu.add(skeletonClone(model));
     if (selectedChar === 'inuyasha') applyCharacter('inuyasha');
     showToast('🗡️ شخصية إنوياشا جاهزة!', 2500);
   },
@@ -838,14 +906,24 @@ function updateSara(dt, t) {
       } else if (speed > 0.6) {
         walkPhase += dt * (7 + speed * 2);
         const hop = Math.abs(Math.sin(walkPhase));
-        player.position.y += hop * 0.12;
-        model.rotation.x = -0.1 * Math.min(1, speed / SPEED);
-        model.rotation.z = Math.sin(walkPhase) * 0.12;
+        player.position.y += hop * 0.08;
+        model.rotation.x = -0.08;
+        model.rotation.z = Math.sin(walkPhase) * 0.06;
         model.scale.set(bs * (1 + hop * 0.03), bs * (1 - hop * 0.05), bs * (1 + hop * 0.03));
+        const rig = player.userData.rig;
+        if (rig) {
+          rig.legL.rotation.x = Math.sin(walkPhase) * 0.35;
+          rig.legR.rotation.x = -Math.sin(walkPhase) * 0.35;
+        }
       } else {
         model.rotation.x = 0;
         model.rotation.z = Math.sin(t * 1.3) * 0.02;
         model.scale.set(bs, bs * (1 + Math.sin(t * 2) * 0.01), bs);
+        const rig = player.userData.rig;
+        if (rig) {
+          rig.legL.rotation.x = 0;
+          rig.legR.rotation.x = 0;
+        }
       }
     }
   }
@@ -1008,6 +1086,13 @@ function animate() {
     previewGirl.rotation.y += dt * 0.5;
     previewBoy.rotation.y += dt * 0.5;
     previewInu.rotation.y += dt * 0.5;
+    const pLegL = previewInu.getObjectByName('legL');
+    const pLegR = previewInu.getObjectByName('legR');
+    if (pLegL) {
+      const ph = t * 5;
+      pLegL.rotation.x = Math.sin(ph) * 0.3;
+      pLegR.rotation.x = -Math.sin(ph) * 0.3;
+    }
   }
 
   /* اللاعبون البعيدون */
