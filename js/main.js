@@ -100,13 +100,13 @@ camera.position.set(0, 8, 12);
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.0));
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 0.45));
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+const dirLight = new THREE.DirectionalLight(0xfff1e0, 1.7);
 dirLight.position.set(6, 14, 8);
 scene.add(dirLight);
-const purpleLight = new THREE.PointLight(0xbfa8ff, 14, 40);
+const purpleLight = new THREE.PointLight(0xffa8d5, 12, 40);
 purpleLight.position.set(-8, 5, -6);
 scene.add(purpleLight);
-const cyanLight = new THREE.PointLight(0xa8ecff, 12, 40);
+const cyanLight = new THREE.PointLight(0xa8ecff, 10, 40);
 cyanLight.position.set(9, 4, 7);
 scene.add(cyanLight);
 
@@ -136,6 +136,45 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
+/* بركة ألوان ناعمة تحت منطقة اللعب */
+const poolTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(128, 128, 10, 128, 128, 128);
+  g.addColorStop(0, 'rgba(179, 136, 255, 0.18)');
+  g.addColorStop(0.6, 'rgba(126, 232, 255, 0.10)');
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const pool = new THREE.Mesh(
+  new THREE.CircleGeometry(18, 48),
+  new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false })
+);
+pool.rotation.x = -Math.PI / 2;
+pool.position.y = 0.015;
+scene.add(pool);
+
+/* غبار متلألئ */
+const dustGeo = new THREE.BufferGeometry();
+const dustCount = 40;
+const dustPos = new Float32Array(dustCount * 3);
+for (let i = 0; i < dustCount; i++) {
+  dustPos[i * 3] = (Math.random() - 0.5) * 20;
+  dustPos[i * 3 + 1] = Math.random() * 6 + 0.3;
+  dustPos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(
+  dustGeo,
+  new THREE.PointsMaterial({ color: 0xb9a6ff, size: 0.09, transparent: true, opacity: 0.55, depthWrite: false })
+);
+scene.add(dust);
+
 /* ==================== قبة السماء ==================== */
 function skyTexture() {
   const c = document.createElement('canvas');
@@ -159,6 +198,28 @@ const skyDome = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, fog: false })
 );
 scene.add(skyDome);
+
+/* سحاب ناعم */
+{
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 6, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  const cloudTex = new THREE.CanvasTexture(c);
+  for (let i = 0; i < 7; i++) {
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity: 0.7 })
+    );
+    const a = (i / 7) * Math.PI * 2;
+    sp.position.set(Math.cos(a) * 55, 18 + Math.random() * 12, Math.sin(a) * 55);
+    sp.scale.set(18 + Math.random() * 14, 9 + Math.random() * 6, 1);
+    skyDome.add(sp);
+  }
+}
 
 /* ظل ناعم تحت الشخصية */
 function blobShadow(radius = 0.5) {
@@ -702,7 +763,10 @@ function applyCharacter(kind) {
   auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
   auraBtn.classList.toggle('fire', auraKind === 'fire');
   for (const [k, slot] of Object.entries(previewSlots)) {
-    slot.scale.setScalar(k === kind ? 1.15 : 1);
+    const active = k === kind;
+    slot.visible = active;
+    slot.position.x = active ? 0 : slot.userData.homeX;
+    slot.scale.setScalar(active ? 1.25 : 1);
   }
 }
 
@@ -713,6 +777,7 @@ scene.add(previews);
 function makePreviewSlot(x, fallback) {
   const slot = new THREE.Group();
   slot.position.set(x, 0, 0.4);
+  slot.userData.homeX = x;
   if (fallback) slot.add(fallback);
   previews.add(slot);
   return slot;
@@ -2011,6 +2076,8 @@ function animate() {
   playerShadow.position.set(player.position.x, 0.01, player.position.z);
   playerShadow.scale.setScalar(Math.max(0.45, 1 - height * 0.3));
   skyDome.position.set(player.position.x, 0, player.position.z);
+  dust.position.set(player.position.x, 0, player.position.z);
+  dust.rotation.y += dt * 0.02;
 
   updateParticles(dt);
   if (insideRoom) updateParty(t, dt);
