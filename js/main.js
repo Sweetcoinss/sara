@@ -561,17 +561,28 @@ if (window.matchMedia('(pointer: coarse)').matches) {
 const joystick = document.getElementById('joystick');
 const stick = document.getElementById('stick');
 const jumpBtn = document.getElementById('jumpBtn');
-const joy = { x: 0, y: 0, active: false, pointerId: null };
+const joy = { x: 0, y: 0, active: false, pointerId: null, cx: 0, cy: 0 };
 
-function joyMove(e) {
+/* عصا تحكم عائمة: المس أي مكان في النصف الأيسر من الشاشة */
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.clientX > window.innerWidth * 0.5 || joy.active) return;
+  joy.active = true;
+  joy.pointerId = e.pointerId;
+  joy.cx = e.clientX;
+  joy.cy = e.clientY;
+  joystick.style.left = e.clientX + 'px';
+  joystick.style.top = e.clientY + 'px';
+  joystick.style.bottom = 'auto';
+  joystick.style.transform = 'translate(-50%, -50%)';
+  stick.style.transform = 'translate(0px, 0px)';
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', (e) => {
   if (!joy.active || e.pointerId !== joy.pointerId) return;
-  e.preventDefault();
-  const rect = joystick.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  let dx = e.clientX - cx;
-  let dy = e.clientY - cy;
-  const max = rect.width / 2 - 22;
+  const max = 62;
+  let dx = e.clientX - joy.cx;
+  let dy = e.clientY - joy.cy;
   const len = Math.hypot(dx, dy);
   if (len > max) {
     dx = (dx / len) * max;
@@ -580,7 +591,8 @@ function joyMove(e) {
   stick.style.transform = `translate(${dx}px, ${dy}px)`;
   joy.x = dx / max;
   joy.y = dy / max;
-}
+});
+
 function joyEnd(e) {
   if (e.pointerId !== joy.pointerId) return;
   joy.active = false;
@@ -588,17 +600,13 @@ function joyEnd(e) {
   joy.x = 0;
   joy.y = 0;
   stick.style.transform = 'translate(0px, 0px)';
+  joystick.style.left = '';
+  joystick.style.top = '';
+  joystick.style.bottom = '';
+  joystick.style.transform = '';
 }
-joystick.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  joy.active = true;
-  joy.pointerId = e.pointerId;
-  joystick.setPointerCapture(e.pointerId);
-  joyMove(e);
-});
-joystick.addEventListener('pointermove', joyMove);
-joystick.addEventListener('pointerup', joyEnd);
-joystick.addEventListener('pointercancel', joyEnd);
+canvas.addEventListener('pointerup', joyEnd);
+canvas.addEventListener('pointercancel', joyEnd);
 
 jumpBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -890,6 +898,10 @@ function showBubble(text, parent) {
   if (parent) {
     sp.position.set(0, 2.7, 0);
     parent.add(sp);
+  } else if (firstPerson) {
+    /* في المنظور الأول الشخصية مخفية: نعرض الفقاعة في العالم أمام اللاعب */
+    sp.position.set(player.position.x, player.position.y + 2.1, player.position.z);
+    scene.add(sp);
   } else {
     sp.position.set(0, 2.3, 0);
     player.add(sp);
@@ -928,8 +940,9 @@ function addChatLog(name, text) {
   el.appendChild(document.createTextNode(text));
   chatLogEl.appendChild(el);
   while (chatLogEl.children.length > 5) chatLogEl.removeChild(chatLogEl.firstChild);
-  setTimeout(() => el.classList.add('out'), 5000);
-  setTimeout(() => el.remove(), 5700);
+  beep(880, 0.06, 'triangle', 0.05);
+  setTimeout(() => el.classList.add('out'), 6000);
+  setTimeout(() => el.remove(), 6700);
 }
 
 chatBtn.addEventListener('click', () => {
@@ -1065,9 +1078,11 @@ let lookX = 0;
 let lookY = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (!firstPerson) return;
+  if (e.clientX < window.innerWidth * 0.5) return;
   lookPointer = e.pointerId;
   lookX = e.clientX;
   lookY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!firstPerson || e.pointerId !== lookPointer) return;
