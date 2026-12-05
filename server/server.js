@@ -106,6 +106,11 @@ wss.on('connection', (ws) => {
         name: c.name || `لاعب ${id}`,
       };
       broadcast({ type: 'state', data: { id, ...c.state } }, id);
+    } else if (msg.type === 'chat') {
+      const c = clients.get(id);
+      const text = String(msg.text || '').slice(0, 120).trim();
+      if (!text) return;
+      broadcast({ type: 'chat', id, name: c.name || `لاعب ${id}`, text }, id);
     }
   });
 

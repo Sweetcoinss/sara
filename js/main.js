@@ -511,6 +511,7 @@ loadGlbCharacter('assets/models/inuyasha.glb', 'inuyasha');
 /* ==================== المدخلات ==================== */
 const keys = {};
 window.addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   if (e.key === ' ' && !e.repeat) jumpQueued = 0.15;
   keys[e.key.toLowerCase()] = true;
@@ -807,11 +808,102 @@ function setupNetworkHandlers() {
   network.on('snapshot', (msg) => (msg.players || []).forEach(addRemote));
   network.on('state', (msg) => updateRemote(msg.data));
   network.on('leave', (msg) => removeRemote(msg.id));
+  network.on('chat', (msg) => {
+    const r = remotes.get(msg.id);
+    if (r) showBubble(`${msg.name}: ${msg.text}`, r.group);
+    else showToast(`${msg.name}: ${msg.text}`, 4000);
+  });
   network.on('close', () => {
     if (online) showToast('انقطع الاتصال بالسيرفر');
     online = false;
   });
 }
+
+/* ==================== فقاعات الدردشة ==================== */
+const bubbles = [];
+
+function makeBubble(text) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  ctx.font = 'bold 34px Cairo, Tahoma, sans-serif';
+  const w = Math.min(640, Math.ceil(ctx.measureText(text).width) + 52);
+  c.width = w;
+  c.height = 100;
+  const x = c.getContext('2d');
+  x.font = 'bold 34px Cairo, Tahoma, sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  x.beginPath();
+  x.roundRect(4, 4, w - 8, 68, 20);
+  x.fill();
+  x.beginPath();
+  x.moveTo(w / 2 - 12, 70);
+  x.lineTo(w / 2, 90);
+  x.lineTo(w / 2 + 12, 70);
+  x.fill();
+  x.fillStyle = '#241a44';
+  x.fillText(text, w / 2, 38);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(w / 150, 100 / 150, 1);
+  return sp;
+}
+
+function showBubble(text, parent) {
+  const sp = makeBubble(text);
+  if (parent) {
+    sp.position.set(0, 2.7, 0);
+    parent.add(sp);
+  } else {
+    sp.position.set(0, 2.3, 0);
+    player.add(sp);
+  }
+  bubbles.push({ sp, life: 4 });
+}
+
+function updateBubbles(dt) {
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    b.life -= dt;
+    if (b.life < 1) b.sp.material.opacity = Math.max(0, b.life);
+    if (b.life <= 0) {
+      b.sp.removeFromParent();
+      b.sp.material.map.dispose();
+      b.sp.material.dispose();
+      bubbles.splice(i, 1);
+    }
+  }
+}
+
+/* ==================== زر الدردشة ==================== */
+const chatBtn = document.getElementById('chatBtn');
+const chatBar = document.getElementById('chatBar');
+const chatInput = document.getElementById('chatInput');
+const chatSend = document.getElementById('chatSend');
+
+chatBtn.addEventListener('click', () => {
+  if (state.mode !== 'playing') return;
+  chatBar.classList.toggle('hidden');
+  if (!chatBar.classList.contains('hidden')) chatInput.focus();
+});
+
+function sendChatMessage() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = '';
+  chatBar.classList.add('hidden');
+  chatInput.blur();
+  showBubble(`${playerName}: ${text}`, null);
+  if (network) network.sendChat(text);
+}
+
+chatSend.addEventListener('click', sendChatMessage);
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendChatMessage();
+  e.stopPropagation();
+});
 
 /* ==================== الهالة ==================== */
 let auraOn = false;
@@ -1501,6 +1593,7 @@ function animate() {
 
   updateParticles(dt);
   updateParty(t, dt);
+  updateBubbles(dt);
 
   if (firstPerson && state.mode === 'playing') {
     const cp = Math.cos(lookPitch);

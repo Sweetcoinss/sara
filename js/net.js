@@ -64,6 +64,12 @@ export class Network {
     }
   }
 
+  sendChat(text) {
+    if (this.ws && this.ws.readyState === 1) {
+      this.ws.send(JSON.stringify({ type: 'chat', text }));
+    }
+  }
+
   close() {
     if (this.ws) {
       try { this.ws.close(); } catch {}
