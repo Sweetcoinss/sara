@@ -44,8 +44,12 @@ function showToast(msg, ms = 2800) {
 }
 
 /* ==================== المشهد ==================== */
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !window.matchMedia('(pointer: coarse)').matches,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -123,6 +127,66 @@ scene.add(outerDoor);
   const sign = makeTextSprite('🖼️ المعرض', '#7a5cff', 0.5);
   sign.position.y = 3.1;
   outerDoor.add(sign);
+}
+
+/* ==================== نفق المدخل ==================== */
+{
+  const tunnel = new THREE.Group();
+  scene.add(tunnel);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a2f42, roughness: 0.85, metalness: 0.25, side: THREE.FrontSide });
+  const ribMat = new THREE.MeshStandardMaterial({ color: 0x2a4a63, roughness: 0.6, metalness: 0.5 });
+  const stripMat = new THREE.MeshStandardMaterial({ color: 0x4de3ff, emissive: 0x4de3ff, emissiveIntensity: 1.2, roughness: 0.4 });
+
+  const zBack = 14;
+  const zFront = -5.85;
+  const len = zBack - zFront;
+  const zc = (zBack + zFront) / 2;
+  const W = 2.6;
+  const H = 3.2;
+
+  /* الجدران والسقف: باتجاه الداخل فقط حتى ما تحجبش الكاميرا من برّا */
+  const wallL = new THREE.Mesh(new THREE.PlaneGeometry(len, H), wallMat);
+  wallL.rotation.y = Math.PI / 2;
+  wallL.position.set(-W, H / 2, zc);
+
+  const wallR = new THREE.Mesh(new THREE.PlaneGeometry(len, H), wallMat);
+  wallR.rotation.y = -Math.PI / 2;
+  wallR.position.set(W, H / 2, zc);
+
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, len), wallMat);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(0, H, zc);
+  tunnel.add(wallL, wallR, ceil);
+
+  /* جدار النهاية حول الباب */
+  const endWall = (w, h, x, y) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
+    m.position.set(x, y, zFront);
+    tunnel.add(m);
+  };
+  endWall(1.75, H, -1.875, H / 2);
+  endWall(1.75, H, 1.875, H / 2);
+  endWall(2.0, H - 2.8, 0, 2.8 + (H - 2.8) / 2);
+
+  /* الأضلاع وأشرطة الإضاءة */
+  for (let z = zBack - 1; z > zFront + 0.5; z -= 2.2) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(W * 2 + 0.4, 0.18, 0.18), ribMat);
+    rib.position.set(0, H - 0.12, z);
+    tunnel.add(rib);
+    const stripL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 1.2), stripMat);
+    stripL.position.set(-W + 0.2, 1.6, z - 0.8);
+    const stripR = stripL.clone();
+    stripR.position.x = W - 0.2;
+    tunnel.add(stripL, stripR);
+  }
+
+  /* إضاءة النفق (اثنان فقط للأداء) */
+  const tl1 = new THREE.PointLight(0x7ee8ff, 7, 10);
+  tl1.position.set(0, H - 0.6, 7);
+  const tl2 = new THREE.PointLight(0x7ee8ff, 7, 10);
+  tl2.position.set(0, H - 0.6, 0);
+  tunnel.add(tl1, tl2);
 }
 
 /* الغرفة البيضاء */
@@ -1190,18 +1254,6 @@ startBtn.addEventListener('click', () => {
   overlay.classList.add('hidden');
   charOverlay.classList.remove('hidden');
 });
-
-/* زر قلب الهاتف */
-const rotateBtn = document.getElementById('rotateBtn');
-const rotateOverlay = document.getElementById('rotateOverlay');
-rotateBtn.addEventListener('click', () => {
-  rotateOverlay.classList.add('dismissed');
-  initAudio();
-  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-  if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(() => {});
-  }
-});
 restartBtn.addEventListener('click', beginPlay);
 
 /* اختيار الشخصية */
@@ -1348,9 +1400,15 @@ function updateSara(dt, t) {
     const lim = 6.6;
     player.position.x = THREE.MathUtils.clamp(player.position.x, ROOM_POS.x - lim, ROOM_POS.x + lim);
     player.position.z = THREE.MathUtils.clamp(player.position.z, ROOM_POS.z - lim, ROOM_POS.z + lim);
-  } else if (d > WORLD_RADIUS) {
-    player.position.x *= WORLD_RADIUS / d;
-    player.position.z *= WORLD_RADIUS / d;
+  } else {
+    /* جدران النفق */
+    if (player.position.z > -5.8 && player.position.z < 14 && Math.abs(player.position.x) < 2.6) {
+      player.position.x = THREE.MathUtils.clamp(player.position.x, -2.3, 2.3);
+    }
+    if (d > WORLD_RADIUS) {
+      player.position.x *= WORLD_RADIUS / d;
+      player.position.z *= WORLD_RADIUS / d;
+    }
   }
 
   if (!firstPerson && vel.lengthSq() > 0.05) {
@@ -1680,7 +1738,7 @@ function animate() {
   player.userData.ring.rotation.z += dt * 2;
 
   updateParticles(dt);
-  updateParty(t, dt);
+  if (insideRoom) updateParty(t, dt);
   updateBubbles(dt);
 
   if (firstPerson && state.mode === 'playing') {
