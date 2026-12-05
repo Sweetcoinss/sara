@@ -225,7 +225,10 @@ scene.add(outerDoor);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, len), wallMat);
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, H, zc);
-  tunnel.add(wallL, wallR, ceil);
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H), wallMat);
+  backWall.rotation.y = Math.PI;
+  backWall.position.set(0, H / 2, zBack);
+  tunnel.add(wallL, wallR, ceil, backWall);
 
   /* جدار النهاية حول الباب */
   const endWall = (w, h, x, y) => {
@@ -1492,6 +1495,7 @@ function updateSara(dt, t) {
     /* جدران النفق */
     if (player.position.z > -5.8 && player.position.z < 14 && Math.abs(player.position.x) < 2.6) {
       player.position.x = THREE.MathUtils.clamp(player.position.x, -2.3, 2.3);
+      player.position.z = THREE.MathUtils.clamp(player.position.z, -5.7, 13.6);
     }
     if (d > WORLD_RADIUS) {
       player.position.x *= WORLD_RADIUS / d;
