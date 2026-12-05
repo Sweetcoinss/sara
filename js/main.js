@@ -179,7 +179,6 @@ function makePreviewSlot(x, fallback) {
 
 const previewSlots = {
   girl: makePreviewSlot(1.1, buildGirl()),
-  boy: makePreviewSlot(0, buildBoy()),
   inuyasha: makePreviewSlot(-1.1, null),
 };
 
@@ -914,33 +913,39 @@ function updateSara(dt, t) {
       }
     }
   } else {
-    /* مجسم GLB ثابت: أنيميشن مشي إجرائي (نطة + تمايل + ميل) */
+    /* مجسم GLB: مشي إجرائي بعظام الأرجل */
     const model = player.userData.model;
     if (model) {
       const bs = model.userData.baseScale || 1;
+      const rig = player.userData.rig;
       if (!onGround) {
-        model.rotation.x = -0.15;
+        model.rotation.x = -0.18;
         model.rotation.z = 0;
-      } else if (speed > 0.6) {
-        walkPhase += dt * (7 + speed * 2);
-        const hop = Math.abs(Math.sin(walkPhase));
-        player.position.y += hop * 0.08;
-        model.rotation.x = -0.08;
-        model.rotation.z = Math.sin(walkPhase) * 0.06;
-        model.scale.set(bs * (1 + hop * 0.03), bs * (1 - hop * 0.05), bs * (1 + hop * 0.03));
-        const rig = player.userData.rig;
+        model.scale.set(bs, bs * 1.02, bs);
         if (rig) {
-          rig.legL.rotation.x = Math.sin(walkPhase) * 0.35;
-          rig.legR.rotation.x = -Math.sin(walkPhase) * 0.35;
+          rig.legL.rotation.x += (0.25 - rig.legL.rotation.x) * Math.min(1, dt * 8);
+          rig.legR.rotation.x += (-0.15 - rig.legR.rotation.x) * Math.min(1, dt * 8);
+        }
+      } else if (speed > 0.6) {
+        walkPhase += dt * (6 + speed * 1.6);
+        const raw = Math.sin(walkPhase);
+        const swing = Math.sign(raw) * Math.pow(Math.abs(raw), 0.8);
+        const step = Math.abs(Math.cos(walkPhase));
+        player.position.y += step * 0.045;
+        model.rotation.x = -0.08;
+        model.rotation.z = raw * 0.05;
+        model.scale.set(bs * (1 + step * 0.02), bs * (1 - step * 0.03), bs * (1 + step * 0.02));
+        if (rig) {
+          rig.legL.rotation.x = swing * 0.5;
+          rig.legR.rotation.x = -swing * 0.5;
         }
       } else {
         model.rotation.x = 0;
         model.rotation.z = Math.sin(t * 1.3) * 0.02;
         model.scale.set(bs, bs * (1 + Math.sin(t * 2) * 0.01), bs);
-        const rig = player.userData.rig;
         if (rig) {
-          rig.legL.rotation.x = 0;
-          rig.legR.rotation.x = 0;
+          rig.legL.rotation.x += (0 - rig.legL.rotation.x) * Math.min(1, dt * 10);
+          rig.legR.rotation.x += (0 - rig.legR.rotation.x) * Math.min(1, dt * 10);
         }
       }
     }
@@ -1108,8 +1113,8 @@ function animate() {
       const r = slot.getObjectByName('legR');
       if (l) {
         const ph = t * 5;
-        l.rotation.x = Math.sin(ph) * 0.3;
-        r.rotation.x = -Math.sin(ph) * 0.3;
+        l.rotation.x = Math.sin(ph) * 0.4;
+        r.rotation.x = -Math.sin(ph) * 0.4;
       }
     }
   }
