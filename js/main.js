@@ -45,7 +45,7 @@ function showToast(msg, ms = 2800) {
 
 /* ==================== المشهد ==================== */
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -843,9 +843,9 @@ function setupNetworkHandlers() {
   network.on('state', (msg) => updateRemote(msg.data));
   network.on('leave', (msg) => removeRemote(msg.id));
   network.on('chat', (msg) => {
+    addChatLog(msg.name, msg.text);
     const r = remotes.get(msg.id);
     if (r) showBubble(`${msg.name}: ${msg.text}`, r.group);
-    else showToast(`${msg.name}: ${msg.text}`, 4000);
   });
   network.on('close', () => {
     if (online) showToast('انقطع الاتصال بالسيرفر');
@@ -916,6 +916,21 @@ const chatBtn = document.getElementById('chatBtn');
 const chatBar = document.getElementById('chatBar');
 const chatInput = document.getElementById('chatInput');
 const chatSend = document.getElementById('chatSend');
+const chatLogEl = document.getElementById('chatLog');
+
+function addChatLog(name, text) {
+  const el = document.createElement('div');
+  el.className = 'chat-msg';
+  const who = document.createElement('span');
+  who.className = 'who';
+  who.textContent = name + ': ';
+  el.appendChild(who);
+  el.appendChild(document.createTextNode(text));
+  chatLogEl.appendChild(el);
+  while (chatLogEl.children.length > 5) chatLogEl.removeChild(chatLogEl.firstChild);
+  setTimeout(() => el.classList.add('out'), 5000);
+  setTimeout(() => el.remove(), 5700);
+}
 
 chatBtn.addEventListener('click', () => {
   if (state.mode !== 'playing') return;
@@ -930,6 +945,7 @@ function sendChatMessage() {
   chatBar.classList.add('hidden');
   chatInput.blur();
   showBubble(`${playerName}: ${text}`, null);
+  addChatLog(playerName, text);
   if (network) network.sendChat(text);
 }
 
@@ -1158,6 +1174,18 @@ startBtn.addEventListener('click', () => {
   initAudio();
   overlay.classList.add('hidden');
   charOverlay.classList.remove('hidden');
+});
+
+/* زر قلب الهاتف */
+const rotateBtn = document.getElementById('rotateBtn');
+const rotateOverlay = document.getElementById('rotateOverlay');
+rotateBtn.addEventListener('click', () => {
+  rotateOverlay.classList.add('dismissed');
+  initAudio();
+  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {});
+  if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
 });
 restartBtn.addEventListener('click', beginPlay);
 
@@ -1629,6 +1657,9 @@ function animate() {
     r.group.position.lerp(r.target, 1 - Math.pow(0.001, dt));
     r.group.rotation.y += ((((r.rot - r.group.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
   }
+
+  /* الغرفة ما تترندرش إلا وأنت داخلها (تخفيف الحمل) */
+  roomGroup.visible = insideRoom;
 
   player.userData.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
   player.userData.ring.rotation.z += dt * 2;

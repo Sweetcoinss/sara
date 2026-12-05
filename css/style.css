@@ -317,6 +317,45 @@ body {
   border-radius: 12px;
 }
 
+#chatLog {
+  position: fixed;
+  bottom: calc(170px + env(safe-area-inset-bottom));
+  left: calc(14px + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(70vw, 380px);
+  z-index: 14;
+  pointer-events: none;
+}
+
+.chat-msg {
+  background: rgba(10, 25, 40, 0.8);
+  border: 1px solid rgba(120, 200, 255, 0.3);
+  color: #eaf6ff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 12px;
+  animation: chatIn 0.2s ease;
+  transition: opacity 0.6s;
+  word-break: break-word;
+}
+
+.chat-msg .who {
+  color: #7ee8ff;
+  font-weight: 900;
+}
+
+.chat-msg.out {
+  opacity: 0;
+}
+
+@keyframes chatIn {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 @media (max-height: 560px) {
   #joystick { width: 96px; height: 96px; }
   #stick { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
@@ -363,8 +402,12 @@ body {
   50% { transform: rotate(90deg); }
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (pointer: coarse) {
   #rotateOverlay { display: flex; }
+}
+
+#rotateOverlay.dismissed {
+  display: none !important;
 }
 
 /* ==================== تنبيه سريع ==================== */
