@@ -125,60 +125,110 @@ for (let i = 0; i < 16; i++) {
 /* ==================== سارة ==================== */
 const sara = new THREE.Group();
 {
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffcfae, roughness: 0.6 });
-  const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x7c4dff, roughness: 0.5, metalness: 0.1 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1233, roughness: 0.8 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x241a3f, roughness: 0.7 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdcc2, roughness: 0.75 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0xffa8d5, roughness: 0.75 });
+  const hairDarkMat = new THREE.MeshStandardMaterial({ color: 0xe57ab8, roughness: 0.75 });
+  const dressMat = new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.75 });
+  const dressDarkMat = new THREE.MeshStandardMaterial({ color: 0x8b6ae8, roughness: 0.75 });
+  const cyanMat = new THREE.MeshStandardMaterial({ color: 0x5ee7ff, roughness: 0.6 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x4a3b73, roughness: 0.8 });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 6, 16), hoodieMat);
-  body.position.y = 0.85;
-  sara.add(body);
+  const mkBox = (w, h, d, m, x = 0, y = 0, z = 0) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    b.position.set(x, y, z);
+    return b;
+  };
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 24), skinMat);
-  head.position.y = 1.55;
-  sara.add(head);
+  /* وجه بكسل: عيون كبيرة لامعة + خدود + ابتسامة */
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = faceCanvas.height = 64;
+  const fx = faceCanvas.getContext('2d');
+  fx.fillStyle = '#ffdcc2';
+  fx.fillRect(0, 0, 64, 64);
+  fx.fillStyle = '#2a1f3d';
+  fx.fillRect(13, 24, 12, 14);
+  fx.fillRect(39, 24, 12, 14);
+  fx.fillStyle = '#ffffff';
+  fx.fillRect(16, 27, 5, 5);
+  fx.fillRect(42, 27, 5, 5);
+  fx.fillStyle = '#b388ff';
+  fx.fillRect(20, 33, 3, 3);
+  fx.fillRect(46, 33, 3, 3);
+  fx.fillStyle = 'rgba(255, 110, 160, 0.55)';
+  fx.fillRect(5, 42, 11, 6);
+  fx.fillRect(48, 42, 11, 6);
+  fx.fillStyle = '#a34b6b';
+  fx.fillRect(27, 44, 10, 3);
+  fx.fillStyle = '#ff9ec8';
+  fx.fillRect(29, 47, 6, 2);
+  const faceTex = new THREE.CanvasTexture(faceCanvas);
+  faceTex.magFilter = THREE.NearestFilter;
+  faceTex.minFilter = THREE.NearestFilter;
+  faceTex.colorSpace = THREE.SRGBColorSpace;
+  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 });
 
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.39, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    hairMat
-  );
-  hair.position.y = 1.58;
-  hair.rotation.x = -0.25;
-  sara.add(hair);
+  /* الأرجل */
+  const legL = new THREE.Group();
+  legL.position.set(0.08, 0.5, 0);
+  legL.add(mkBox(0.11, 0.38, 0.11, whiteMat, 0, -0.19, 0));
+  legL.add(mkBox(0.13, 0.08, 0.16, shoeMat, 0, -0.42, 0.02));
 
-  const eyeGeo = new THREE.SphereGeometry(0.045, 12, 12);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x101010 });
-  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-  eyeL.position.set(0.13, 1.58, 0.32);
-  const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-  eyeR.position.set(-0.13, 1.58, 0.32);
-  sara.add(eyeL, eyeR);
-
-  const scarf = new THREE.Mesh(
-    new THREE.TorusGeometry(0.3, 0.07, 10, 24),
-    new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00b8cc, emissiveIntensity: 0.8 })
-  );
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 1.22;
-  sara.add(scarf);
-
-  const armGeo = new THREE.CapsuleGeometry(0.08, 0.35, 4, 8);
-  const armL = new THREE.Mesh(armGeo, hoodieMat);
-  armL.position.set(0.42, 0.95, 0);
-  armL.rotation.z = 0.35;
-  const armR = new THREE.Mesh(armGeo, hoodieMat);
-  armR.position.set(-0.42, 0.95, 0);
-  armR.rotation.z = -0.35;
-  sara.add(armL, armR);
-
-  const legGeo = new THREE.CapsuleGeometry(0.09, 0.3, 4, 8);
-  const legL = new THREE.Mesh(legGeo, darkMat);
-  legL.position.set(0.14, 0.25, 0);
-  const legR = new THREE.Mesh(legGeo, darkMat);
-  legR.position.set(-0.14, 0.25, 0);
+  const legR = new THREE.Group();
+  legR.position.set(-0.08, 0.5, 0);
+  legR.add(mkBox(0.11, 0.38, 0.11, whiteMat, 0, -0.19, 0));
+  legR.add(mkBox(0.13, 0.08, 0.16, shoeMat, 0, -0.42, 0.02));
   sara.add(legL, legR);
 
+  /* الثوب */
+  sara.add(mkBox(0.32, 0.34, 0.18, dressMat, 0, 0.67, 0));
+  sara.add(mkBox(0.3, 0.06, 0.19, cyanMat, 0, 0.6, 0));
+  sara.add(mkBox(0.42, 0.14, 0.24, dressDarkMat, 0, 0.5, 0));
+  sara.add(mkBox(0.46, 0.05, 0.26, cyanMat, 0, 0.44, 0));
+
+  /* الذراعين */
+  const armL = new THREE.Group();
+  armL.position.set(0.21, 0.82, 0);
+  armL.add(mkBox(0.11, 0.1, 0.13, dressMat, -0.01, -0.02, 0));
+  armL.add(mkBox(0.07, 0.26, 0.07, skinMat, 0, -0.2, 0));
+
+  const armR = new THREE.Group();
+  armR.position.set(-0.21, 0.82, 0);
+  armR.add(mkBox(0.11, 0.1, 0.13, dressMat, 0.01, -0.02, 0));
+  armR.add(mkBox(0.07, 0.26, 0.07, skinMat, 0, -0.2, 0));
+  sara.add(armL, armR);
+
+  /* الرأس */
+  const head = new THREE.Group();
+  head.position.set(0, 0.86, 0);
+
+  const headMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 0.5, 0.5),
+    [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat]
+  );
+  headMesh.position.y = 0.3;
+  head.add(headMesh);
+
+  /* الشعر */
+  head.add(mkBox(0.56, 0.16, 0.56, hairMat, 0, 0.6, 0));
+  head.add(mkBox(0.56, 0.44, 0.14, hairMat, 0, 0.38, -0.26));
+  head.add(mkBox(0.46, 0.55, 0.1, hairDarkMat, 0, 0.13, -0.3));
+  head.add(mkBox(0.08, 0.5, 0.5, hairMat, 0.29, 0.32, -0.02));
+  head.add(mkBox(0.08, 0.5, 0.5, hairMat, -0.29, 0.32, -0.02));
+  head.add(mkBox(0.12, 0.2, 0.05, hairMat, 0.15, 0.42, 0.27));
+  head.add(mkBox(0.1, 0.14, 0.05, hairMat, -0.13, 0.44, 0.27));
+
+  /* القوسة */
+  const bowL = mkBox(0.11, 0.08, 0.04, cyanMat, 0.13, 0.62, 0.22);
+  bowL.rotation.z = 0.5;
+  const bowR = mkBox(0.11, 0.08, 0.04, cyanMat, 0.23, 0.62, 0.22);
+  bowR.rotation.z = -0.5;
+  head.add(bowL, bowR, mkBox(0.05, 0.05, 0.05, whiteMat, 0.18, 0.62, 0.22));
+
+  sara.add(head);
+
+  /* الهالة المتوهجة تحت القدمين */
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.02, 8, 48), glowMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.06;
