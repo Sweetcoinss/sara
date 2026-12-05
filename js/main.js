@@ -665,9 +665,11 @@ document.querySelectorAll('.char-card').forEach((card) => {
   });
 });
 
-charContinue.addEventListener('click', () => {
+charContinue.addEventListener('click', async () => {
   charOverlay.classList.add('hidden');
-  openServers();
+  showToast('جاري الاتصال بالسيرفر…');
+  const joined = await autoJoin();
+  if (!joined) openServers();
 });
 
 /* ==================== السيرفرات ==================== */
@@ -733,11 +735,27 @@ async function joinServer(s) {
     online = true;
     showToast(`انضممت: ${s.name}`);
     beginPlay();
+    return true;
   } catch {
     showToast('ما قدرناش نتصل بالسيرفر — نلعب فردي؟');
     network = null;
     online = false;
+    return false;
   }
+}
+
+/* اتصال تلقائي بأول سيرفر متاح */
+async function autoJoin() {
+  await loadServers();
+  for (const s of servers) {
+    const info = await checkServer(s.status, 2000);
+    if (info) {
+      const ok = await joinServer(s);
+      if (ok) return true;
+    }
+  }
+  showToast('ما لقيناش سيرفر شغّال — اختر من القائمة');
+  return false;
 }
 
 soloBtn.addEventListener('click', () => {

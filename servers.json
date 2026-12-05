@@ -1,6 +1,11 @@
 [
   {
-    "name": "سيرفر جهازي",
+    "name": "السيرفر العام",
+    "url": "wss://sponsorship-probe-innovations-figure.trycloudflare.com/ws",
+    "status": "https://sponsorship-probe-innovations-figure.trycloudflare.com/status"
+  },
+  {
+    "name": "سيرفر جهازي (محلي)",
     "url": "ws://localhost:8787/ws",
     "status": "http://localhost:8787/status"
   }
