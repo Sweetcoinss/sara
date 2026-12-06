@@ -470,16 +470,16 @@ scene.add(roomGroup);
 
   /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد أنيقة عالية الدقة من Wikimedia Commons */
   const galleryPaths = [
-    'assets/gallery/sarah-birthday-1.webp?v=20261207o',
-    'assets/gallery/sarah-birthday-2.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-1.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-2.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-3.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-4.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-5.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-6.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-7.webp?v=20261207o',
-    'assets/gallery/elegant-birthday-8.webp?v=20261207o',
+    'assets/gallery/sarah-birthday-1.webp?v=20261207p',
+    'assets/gallery/sarah-birthday-2.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-1.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-2.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-3.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-4.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-5.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-6.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-7.webp?v=20261207p',
+    'assets/gallery/elegant-birthday-8.webp?v=20261207p',
   ];
 
   function loadGalleryTexture(url) {
@@ -1580,8 +1580,8 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   );
 }
 
-const loadInuyasha = () => loadGlbCharacter('assets/models/inuyasha.glb?v=20261207o', 'inuyasha', false);
-loadGlbCharacter('assets/models/kagome.glb?v=20261207o', 'girl', true, loadInuyasha);
+const loadInuyasha = () => loadGlbCharacter('assets/models/inuyasha.glb?v=20261207p', 'inuyasha', false);
+loadGlbCharacter('assets/models/kagome.glb?v=20261207p', 'girl', true, loadInuyasha);
 
 /* ==================== المدخلات ==================== */
 const keys = {};
