@@ -101,6 +101,21 @@ body {
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(120, 200, 255, 0.35);
   overflow: hidden;
+  position: relative;
+}
+
+#loadingWrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transform: translateX(-100%);
+  animation: loadShimmer 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes loadShimmer {
+  to { transform: translateX(100%); }
 }
 
 #loadingBar {
@@ -281,15 +296,16 @@ body {
   visibility: visible;
 }
 
-/* ==================== زر الجلوس/الوقوف ==================== */
+/* ==================== زر الجلوس/الوقوف (فوق زر القلب) ==================== */
 #sitBtn {
   position: fixed;
-  bottom: calc(200px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(216px + env(safe-area-inset-bottom));
+  right: calc(32px + env(safe-area-inset-right));
+  left: auto;
+  transform: none;
   z-index: 16;
-  padding: 12px 34px;
-  font-size: 18px;
+  padding: 10px 18px;
+  font-size: 15px;
   border-radius: 999px;
   background: linear-gradient(135deg, #ffd166, #ff8fbe);
   color: #2a1030;
@@ -482,6 +498,7 @@ body {
   .jump-icon { font-size: 25px; }
   .jump-text { font-size: 11px; }
   #auraBtn { width: 52px; height: 52px; font-size: 22px; bottom: calc(118px + env(safe-area-inset-bottom)); }
+  #sitBtn { bottom: calc(180px + env(safe-area-inset-bottom)); right: calc(26px + env(safe-area-inset-right)); font-size: 14px; padding: 8px 16px; }
 }
 
 @media (pointer: coarse) {

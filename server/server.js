@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8787;
@@ -19,6 +20,9 @@ const types = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.glb': 'model/gltf-binary',
+  '.mp3': 'audio/mpeg',
+  '.webm': 'audio/webm',
+  '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
 };
 
@@ -63,17 +67,66 @@ const server = http.createServer((req, res) => {
     res.end();
     return;
   }
-  fs.readFile(file, (err, data) => {
-    if (err) {
-      res.writeHead(404);
+
+  const ext = path.extname(file).toLowerCase();
+  const compressible = ['.html', '.js', '.css', '.json', '.webmanifest', '.svg'].includes(ext);
+
+  fs.stat(file, (statErr, stat) => {
+    if (statErr || !stat.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not found');
       return;
     }
-    res.writeHead(200, {
-      'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream',
+
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const cacheControl = ext === '.html'
+      ? 'no-cache'
+      : req.url.includes('?')
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=604800';
+
+    const headers = {
+      'Content-Type': types[ext] || 'application/octet-stream',
       'Access-Control-Allow-Origin': '*',
+      'Cache-Control': cacheControl,
+      'ETag': etag,
+      'Last-Modified': stat.mtime.toUTCString(),
+      'Vary': 'Accept-Encoding',
+    };
+
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+
+    fs.readFile(file, (err, data) => {
+      if (err) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Server error');
+        return;
+      }
+
+      const gzip = compressible && data.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      const send = (body) => {
+        headers['Content-Length'] = body.length;
+        res.writeHead(200, headers);
+        res.end(req.method === 'HEAD' ? undefined : body);
+      };
+
+      if (!gzip) {
+        send(data);
+        return;
+      }
+      zlib.gzip(data, (gzErr, buf) => {
+        if (gzErr) {
+          send(data);
+          return;
+        }
+        headers['Content-Encoding'] = 'gzip';
+        send(buf);
+      });
     });
-    res.end(data);
   });
 });
 
@@ -108,6 +161,7 @@ wss.on('connection', (ws) => {
         rot: +msg.data.rot || 0,
         kind: msg.data.kind === 'inuyasha' ? 'inuyasha' : msg.data.kind === 'boy' ? 'boy' : 'girl',
         aura: !!msg.data.aura,
+        sit: msg.data.sit === 2 ? 2 : msg.data.sit === 1 ? 1 : 0,
         name: c.name || `لاعب ${id}`,
       };
       broadcast({ type: 'state', data: { id, ...c.state } }, id);

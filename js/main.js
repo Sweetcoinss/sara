@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { buildGirl, buildBoy } from './characters.js';
@@ -62,17 +63,24 @@ function showToast(msg, ms = 2800) {
 const loadingOverlay = document.getElementById('loadingOverlay');
 const loadingBar = document.getElementById('loadingBar');
 const loadingText = document.getElementById('loadingText');
-let ASSET_TOTAL = 2; /* مجسمان + صور المعرض */
+let ASSET_TOTAL = 1; /* مجسم الشخصية الأساسية فقط — الباقي يُحمّل في الخلفية */
 let assetsDone = 0;
 function assetDone() {
   assetsDone++;
   const pct = Math.min(100, Math.round((assetsDone / ASSET_TOTAL) * 100));
   loadingBar.style.width = pct + '%';
-  loadingText.textContent = `جاري التحميل… ${pct}%`;
+  loadingText.textContent = `جاري تجهيز الحفلة… ${pct}%`;
   if (assetsDone >= ASSET_TOTAL) {
     setTimeout(() => {
       loadingOverlay.classList.add('hidden');
       document.getElementById('overlay').classList.remove('hidden');
+      /* تحميل الأغنية في الخلفية بعد ظهور القائمة حتى تبدأ فوراً عند الدخول */
+      if (birthdayMusic) {
+        try {
+          birthdayMusic.preload = 'auto';
+          birthdayMusic.load();
+        } catch {}
+      }
     }, 300);
   }
 }
@@ -82,7 +90,7 @@ setTimeout(() => {
     loadingOverlay.classList.add('hidden');
     document.getElementById('overlay').classList.remove('hidden');
   }
-}, 60000);
+}, 20000);
 
 /* ==================== المشهد ==================== */
 const renderer = new THREE.WebGLRenderer({
@@ -297,6 +305,8 @@ for (const z of SEAT_ROWS) {
     SEAT_SPOTS.push({ x: -x, z, yaw: 0 });
   }
 }
+const SEAT_TOP_Y = 0.54;
+const THRONE_TOP_Y = 0.715;
 const THRONE_SPOT = { x: 0, z: 3.75, yaw: Math.PI, throne: true };
 SEAT_SPOTS.push(THRONE_SPOT);
 let sitting = false;
@@ -460,20 +470,19 @@ scene.add(roomGroup);
 
   /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد أنيقة عالية الدقة من Wikimedia Commons */
   const galleryPaths = [
-    'assets/gallery/sarah-birthday-1.png',
-    'assets/gallery/sarah-birthday-2.png',
-    'assets/gallery/elegant-birthday-1.jpg',
-    'assets/gallery/elegant-birthday-2.jpg',
-    'assets/gallery/elegant-birthday-3.jpg',
-    'assets/gallery/elegant-birthday-4.jpg',
-    'assets/gallery/elegant-birthday-5.jpg',
-    'assets/gallery/elegant-birthday-6.jpg',
-    'assets/gallery/elegant-birthday-7.jpg',
-    'assets/gallery/elegant-birthday-8.jpg',
+    'assets/gallery/sarah-birthday-1.webp?v=20261207o',
+    'assets/gallery/sarah-birthday-2.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-1.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-2.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-3.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-4.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-5.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-6.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-7.webp?v=20261207o',
+    'assets/gallery/elegant-birthday-8.webp?v=20261207o',
   ];
 
   function loadGalleryTexture(url) {
-    ASSET_TOTAL++;
     const tex = texLoader.load(url, () => {
       /* قصّ الصورة لتملأ الإطار بدون تمطيط */
       const img = tex.image;
@@ -489,8 +498,7 @@ scene.add(roomGroup);
         }
         tex.needsUpdate = true;
       }
-      assetDone();
-    }, undefined, () => assetDone());
+    });
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -1433,7 +1441,7 @@ function makePreviewSlot(x, fallback) {
 
 const previewSlots = {
   girl: makePreviewSlot(1.1, buildGirl()),
-  inuyasha: makePreviewSlot(-1.1, null),
+  inuyasha: makePreviewSlot(-1.1, buildBoy()),
 };
 
 applyCharacter('girl');
@@ -1447,10 +1455,12 @@ function rigLowerBody(mesh) {
   const y0 = bb.min.y;
   const h = bb.max.y - y0;
   const hipY = y0 + h * 0.45;
+  const kneeY = y0 + h * 0.225;
 
   const root = new THREE.Bone();
   root.name = 'rigRoot';
   root.position.set(0, hipY, 0);
+
   const legL = new THREE.Bone();
   legL.name = 'legL';
   legL.position.set(0.08, 0, 0);
@@ -1459,31 +1469,59 @@ function rigLowerBody(mesh) {
   legR.position.set(-0.08, 0, 0);
   root.add(legL, legR);
 
+  /* عظمة ركبة لكل ساق حتى تنثني الأرجل عند الجلوس */
+  const kneeL = new THREE.Bone();
+  kneeL.name = 'kneeL';
+  kneeL.position.set(0, kneeY - hipY, 0);
+  legL.add(kneeL);
+  const kneeR = new THREE.Bone();
+  kneeR.name = 'kneeR';
+  kneeR.position.set(0, kneeY - hipY, 0);
+  legR.add(kneeR);
+
   const pos = geo.attributes.position;
   const n = pos.count;
   const skinIndex = new Uint16Array(n * 4);
   const skinWeight = new Float32Array(n * 4);
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
+    const o = i * 4;
     if (y >= hipY) {
-      skinIndex[i * 4] = 0;
-      skinWeight[i * 4] = 1;
+      skinIndex[o] = 0;
+      skinWeight[o] = 1;
       continue;
     }
-    const t = Math.min(1, (hipY - y) / Math.max(0.001, hipY - y0));
     const s = THREE.MathUtils.smoothstep(x, -0.12, 0.12);
-    skinIndex[i * 4] = 0;
-    skinWeight[i * 4] = 1 - t;
-    skinIndex[i * 4 + 1] = 1;
-    skinWeight[i * 4 + 1] = (1 - s) * t;
-    skinIndex[i * 4 + 2] = 2;
-    skinWeight[i * 4 + 2] = s * t;
+    const sideL = s;
+    const sideR = 1 - s;
+    if (y >= kneeY) {
+      /* الفخذ: الحوض ← الفخذ */
+      const wt = clamp01((hipY - y) / Math.max(0.001, hipY - kneeY));
+      skinIndex[o] = 0;
+      skinWeight[o] = 1 - wt;
+      skinIndex[o + 1] = 1;
+      skinWeight[o + 1] = wt * sideL;
+      skinIndex[o + 2] = 2;
+      skinWeight[o + 2] = wt * sideR;
+    } else {
+      /* الساق: الفخذ ← الركبة */
+      const wk = clamp01((kneeY - y) / Math.max(0.001, kneeY - y0));
+      skinIndex[o] = 1;
+      skinWeight[o] = (1 - wk) * sideL;
+      skinIndex[o + 1] = 2;
+      skinWeight[o + 1] = (1 - wk) * sideR;
+      skinIndex[o + 2] = 3;
+      skinWeight[o + 2] = wk * sideL;
+      skinIndex[o + 3] = 4;
+      skinWeight[o + 3] = wk * sideR;
+    }
   }
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
 
-  const skeleton = new THREE.Skeleton([root, legL, legR]);
+  const skeleton = new THREE.Skeleton([root, legL, legR, kneeL, kneeR]);
   const skinned = new THREE.SkinnedMesh(geo, mesh.material);
   skinned.frustumCulled = false;
   skinned.add(root);
@@ -1492,8 +1530,10 @@ function rigLowerBody(mesh) {
 }
 
 /* تحميل شخصيات GLB (كاغومي + إنوياشا) */
-function loadGlbCharacter(url, kind) {
-  new GLTFLoader().load(
+function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.load(
     url,
     (gltf) => {
       const model = gltf.scene;
@@ -1519,6 +1559,7 @@ function loadGlbCharacter(url, kind) {
       const center = box.getCenter(new THREE.Vector3());
       model.position.x -= center.x;
       model.position.z -= center.z;
+      model.userData.baseY = model.position.y;
       glbModels[kind] = model;
 
       const slot = previewSlots[kind];
@@ -1527,18 +1568,20 @@ function loadGlbCharacter(url, kind) {
 
       if (selectedChar === kind) applyCharacter(kind);
       showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : '🗡️ شخصية إنوياشا جاهزة!', 2500);
-      assetDone();
+      if (blocking) assetDone();
+      if (onDone) onDone();
     },
     undefined,
     () => {
       showToast('تعذر تحميل المجسم');
-      assetDone();
+      if (blocking) assetDone();
+      if (onDone) onDone();
     }
   );
 }
 
-loadGlbCharacter('assets/models/kagome.glb', 'girl');
-loadGlbCharacter('assets/models/inuyasha.glb', 'inuyasha');
+const loadInuyasha = () => loadGlbCharacter('assets/models/inuyasha.glb?v=20261207o', 'inuyasha', false);
+loadGlbCharacter('assets/models/kagome.glb?v=20261207o', 'girl', true, loadInuyasha);
 
 /* ==================== المدخلات ==================== */
 const keys = {};
@@ -1812,6 +1855,35 @@ function makeNameSprite(text) {
   return sp;
 }
 
+function applySitPose(model, sit) {
+  const rig = model.userData.rig;
+  const parts = model.userData.parts;
+  const baseY = model.userData.baseY || 0;
+  if (rig) {
+    rig.legL.rotation.x = sit ? -1.22 : 0;
+    rig.legR.rotation.x = sit ? -1.22 : 0;
+    if (rig.kneeL) rig.kneeL.rotation.x = sit ? 1.22 : 0;
+    if (rig.kneeR) rig.kneeR.rotation.x = sit ? 1.22 : 0;
+  } else if (parts) {
+    parts.legL.rotation.x = sit ? -1.15 : 0;
+    parts.legR.rotation.x = sit ? -1.15 : 0;
+  }
+  if (!sit) {
+    model.position.y = baseY;
+    return;
+  }
+  const hipLocal = rig
+    ? rig.root
+      ? rig.root.position.y
+      : rig.legL.position.y
+    : parts
+      ? parts.legL.position.y
+      : 0.5;
+  const hipWorld = baseY + hipLocal * model.scale.y;
+  const seatTop = sit === 2 ? THRONE_TOP_Y : SEAT_TOP_Y;
+  model.position.y = baseY - Math.max(0, hipWorld - seatTop);
+}
+
 function addRemote(p) {
   if (!p || p.id === (network && network.id) || remotes.has(p.id)) return;
   const group = new THREE.Group();
@@ -1819,18 +1891,35 @@ function addRemote(p) {
   let model;
   if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
   else model = kind === 'boy' ? buildBoy() : buildGirl();
+  if (model.userData.baseY === undefined) model.userData.baseY = model.position.y;
+  if (model.userData.rig === undefined) {
+    const legL = model.getObjectByName('legL');
+    const legR = model.getObjectByName('legR');
+    model.userData.rig = legL && legR
+      ? { root: model.getObjectByName('rigRoot'), legL, legR, kneeL: model.getObjectByName('kneeL'), kneeR: model.getObjectByName('kneeR') }
+      : null;
+  }
   group.add(model);
   const label = makeNameSprite(p.name || `لاعب ${p.id}`);
   label.position.y = 2.1;
   group.add(label);
   group.position.set(p.x || 0, p.y || 0, p.z || 0);
   scene.add(group);
-  remotes.set(p.id, {
+  const r = {
     group,
+    model,
     target: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0),
     rot: p.rot || 0,
+    sit: 0,
+    phase: Math.random() * 6,
     lastSeen: performance.now(),
-  });
+  };
+  remotes.set(p.id, r);
+  const sit = p.sit === 2 ? 2 : p.sit === 1 ? 1 : 0;
+  if (sit) {
+    r.sit = sit;
+    applySitPose(model, sit);
+  }
 }
 
 function updateRemote(p) {
@@ -1840,6 +1929,11 @@ function updateRemote(p) {
   if (!r) return;
   r.target.set(p.x, p.y || 0, p.z);
   r.rot = p.rot;
+  const sit = p.sit === 2 ? 2 : p.sit === 1 ? 1 : 0;
+  if (r.sit !== sit) {
+    r.sit = sit;
+    applySitPose(r.model, sit);
+  }
   r.lastSeen = performance.now();
 }
 
@@ -2745,6 +2839,7 @@ function animate() {
         rot: +player.rotation.y.toFixed(2),
         kind: selectedChar,
         aura: auraOn,
+        sit: sitting ? (seatedSpot && seatedSpot.throne ? 2 : 1) : 0,
       });
     }
 
@@ -2776,6 +2871,22 @@ function animate() {
     }
     r.group.position.lerp(r.target, 1 - Math.pow(0.001, dt));
     r.group.rotation.y += ((((r.rot - r.group.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
+    if (r.sit && r.model) {
+      /* تمايل لطيف للأرجل أثناء الجلوس */
+      const ph = t * 2.1 + r.phase;
+      const swing = Math.sin(ph) * 0.05;
+      const rig = r.model.userData.rig;
+      const parts = r.model.userData.parts;
+      if (rig) {
+        rig.legL.rotation.x = -1.22 + swing;
+        rig.legR.rotation.x = -1.22 - swing;
+        if (rig.kneeL) rig.kneeL.rotation.x = 1.22 - swing * 0.5;
+        if (rig.kneeR) rig.kneeR.rotation.x = 1.22 + swing * 0.5;
+      } else if (parts) {
+        parts.legL.rotation.x = -1.15 + swing;
+        parts.legR.rotation.x = -1.15 - swing;
+      }
+    }
   }
 
   /* الغرفة ما تترندرش إلا وأنت داخلها (تخفيف الحمل) */
