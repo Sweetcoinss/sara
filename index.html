@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261207j" />
-  <link rel="manifest" href="manifest.webmanifest?v=20261207j" />
+  <link rel="stylesheet" href="css/style.css?v=20261207l" />
+  <link rel="manifest" href="manifest.webmanifest?v=20261207l" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <script type="importmap">
@@ -47,6 +47,7 @@
   <button id="auraBtn" aria-label="هالة">💖</button>
   <button id="enterBtn">دخول 🚪</button>
   <button id="chatBtn" aria-label="دردشة">💬</button>
+  <button id="musicBtn" aria-label="كتم الموسيقى">🔊</button>
   <button id="rotateBtn2" aria-label="قلب الهاتف">🔄</button>
   <div id="chatBar" class="hidden">
     <input id="chatInput" maxlength="60" placeholder="اكتب رسالة…" autocomplete="off" />
@@ -127,6 +128,11 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=20261207j"></script>
+  <audio id="birthdayMusic" preload="auto" loop>
+    <source src="assets/audio/birthday-song.mp3?v=20261207l" type="audio/mpeg" />
+    <source src="assets/audio/birthday-song.webm?v=20261207l" type="audio/webm" />
+  </audio>
+
+  <script type="module" src="js/main.js?v=20261207l"></script>
 </body>
 </html>

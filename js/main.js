@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { buildGirl, buildBoy } from './characters.js';
 import { Network, checkServer } from './net.js';
@@ -34,6 +35,11 @@ const soloBtn = document.getElementById('soloBtn');
 const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
+const birthdayMusic = document.getElementById('birthdayMusic');
+const musicBtn = document.getElementById('musicBtn');
+let birthdayMusicSource = null;
+let birthdayMusicGain = null;
+let musicMuted = false;
 const guideEl = document.getElementById('guide');
 guideEl.addEventListener('click', () => {
   if (state.mode !== 'playing') return;
@@ -274,6 +280,14 @@ const ROOM_H = 5.4;
 const ENTER_RADIUS = 1.8;
 let insideRoom = false;
 
+/* صفوف مقاعد الجمهور (محلية داخل الغرفة) */
+const SEAT_ROWS = [-2.4, -4.15, -5.9, -7.65];
+const SEAT_COLS = [-8.3, -6.7, -5.1, -3.5];
+const SEAT_BLOCKS = [
+  { x0: -8.55, x1: -3.25, z0: -8.0, z1: -2.05 },
+  { x0: 3.25, x1: 8.55, z0: -8.0, z1: -2.05 },
+];
+
 const gBox = (w, h, d, m, x = 0, y = 0, z = 0) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   b.position.set(x, y, z);
@@ -430,18 +444,18 @@ scene.add(roomGroup);
   const texLoader = new THREE.TextureLoader();
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.55 });
 
-  /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد نُزّلت من Wikimedia Commons */
+  /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد أنيقة عالية الدقة من Wikimedia Commons */
   const galleryPaths = [
     'assets/gallery/sarah-birthday-1.png',
     'assets/gallery/sarah-birthday-2.png',
-    'assets/gallery/web-birthday-1.jpg',
-    'assets/gallery/web-birthday-2.jpg',
-    'assets/gallery/web-birthday-3.jpg',
-    'assets/gallery/web-birthday-4.jpg',
-    'assets/gallery/web-birthday-5.jpg',
-    'assets/gallery/web-birthday-6.jpg',
-    'assets/gallery/web-birthday-7.jpg',
-    'assets/gallery/web-birthday-8.jpg',
+    'assets/gallery/elegant-birthday-1.jpg',
+    'assets/gallery/elegant-birthday-2.jpg',
+    'assets/gallery/elegant-birthday-3.jpg',
+    'assets/gallery/elegant-birthday-4.jpg',
+    'assets/gallery/elegant-birthday-5.jpg',
+    'assets/gallery/elegant-birthday-6.jpg',
+    'assets/gallery/elegant-birthday-7.jpg',
+    'assets/gallery/elegant-birthday-8.jpg',
   ];
 
   function loadGalleryTexture(url) {
@@ -508,6 +522,8 @@ scene.add(roomGroup);
 const partyBalloons = [];
 const partyConfetti = [];
 const partyFlames = [];
+const partyStars = [];
+const partyHangingStars = [];
 {
   const balloonColors = [0xff6ec0, 0xffd740, 0x7ee8ff, 0xb388ff, 0x69f0ae];
   const stringMat = new THREE.MeshBasicMaterial({ color: 0x9999aa });
@@ -516,6 +532,196 @@ const partyFlames = [];
   const banner = makeTextSprite('🎉 عيد ميلاد سعيد 🎂', '#ff6ec0', 0.62);
   banner.position.set(0, ROOM_H - 0.7, -ROOM_HALF_D + 0.25);
   roomGroup.add(banner);
+
+  /* ==================== سقف النجوم الأنيق ==================== */
+  {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1024;
+    const x = c.getContext('2d');
+    const sky = x.createRadialGradient(512, 512, 40, 512, 512, 740);
+    sky.addColorStop(0, '#3a3268');
+    sky.addColorStop(0.52, '#241f47');
+    sky.addColorStop(1, '#0e0d20');
+    x.fillStyle = sky;
+    x.fillRect(0, 0, 1024, 1024);
+
+    /* سحب كونية خفيفة */
+    for (let i = 0; i < 5; i++) {
+      const nx = 150 + Math.random() * 724;
+      const ny = 150 + Math.random() * 724;
+      const nr = 120 + Math.random() * 190;
+      const neb = x.createRadialGradient(nx, ny, 0, nx, ny, nr);
+      neb.addColorStop(0, i % 2 ? 'rgba(122, 92, 255, 0.11)' : 'rgba(255, 150, 210, 0.08)');
+      neb.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = neb;
+      x.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
+    }
+
+    /* نجوم صغيرة */
+    for (let i = 0; i < 330; i++) {
+      const px = Math.random() * 1024;
+      const py = Math.random() * 1024;
+      const r = Math.random() * 1.7 + 0.4;
+      x.globalAlpha = 0.35 + Math.random() * 0.65;
+      x.fillStyle = Math.random() < 0.35 ? '#ffe6a3' : '#ffffff';
+      x.beginPath();
+      x.arc(px, py, r, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.globalAlpha = 1;
+
+    /* نجوم متلألئة كبيرة */
+    const drawSparkle = (px, py, size, color) => {
+      x.save();
+      x.translate(px, py);
+      x.fillStyle = color;
+      x.shadowColor = color;
+      x.shadowBlur = size * 2.4;
+      x.beginPath();
+      x.moveTo(0, -size);
+      x.quadraticCurveTo(size * 0.16, -size * 0.16, size, 0);
+      x.quadraticCurveTo(size * 0.16, size * 0.16, 0, size);
+      x.quadraticCurveTo(-size * 0.16, size * 0.16, -size, 0);
+      x.quadraticCurveTo(-size * 0.16, -size * 0.16, 0, -size);
+      x.fill();
+      x.restore();
+    };
+    for (let i = 0; i < 15; i++) {
+      drawSparkle(
+        60 + Math.random() * 904,
+        60 + Math.random() * 904,
+        6 + Math.random() * 12,
+        i % 3 ? '#fff4cf' : '#ffd9ec'
+      );
+    }
+
+    /* خطوط كوكبه ذهبية خفيفة */
+    x.strokeStyle = 'rgba(255, 220, 150, 0.16)';
+    x.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      let px = 200 + Math.random() * 600;
+      let py = 200 + Math.random() * 600;
+      x.beginPath();
+      x.moveTo(px, py);
+      for (let j = 0; j < 5; j++) {
+        px += (Math.random() - 0.5) * 170;
+        py += (Math.random() - 0.5) * 170;
+        x.lineTo(px, py);
+      }
+      x.stroke();
+    }
+
+    const starTex = new THREE.CanvasTexture(c);
+    starTex.colorSpace = THREE.SRGBColorSpace;
+    const starCeil = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROOM_SIZE - 0.3, ROOM_SIZE - 0.3),
+      new THREE.MeshBasicMaterial({ map: starTex })
+    );
+    starCeil.rotation.x = Math.PI / 2;
+    starCeil.position.y = ROOM_H - 0.02;
+    roomGroup.add(starCeil);
+
+    /* إطار ذهبي حول السقف */
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0xd8b45a,
+      metalness: 0.5,
+      roughness: 0.35,
+      emissive: 0x241a00,
+      emissiveIntensity: 0.4,
+    });
+    const trimY = ROOM_H - 0.08;
+    roomGroup.add(gBox(ROOM_SIZE - 0.2, 0.07, 0.07, trimMat, 0, trimY, -ROOM_HALF_D + 0.12));
+    roomGroup.add(gBox(ROOM_SIZE - 0.2, 0.07, 0.07, trimMat, 0, trimY, ROOM_HALF_D - 0.12));
+    roomGroup.add(gBox(0.07, 0.07, ROOM_SIZE - 0.2, trimMat, -ROOM_HALF_W + 0.12, trimY, 0));
+    roomGroup.add(gBox(0.07, 0.07, ROOM_SIZE - 0.2, trimMat, ROOM_HALF_W - 0.12, trimY, 0));
+
+    /* نجوم ذهبية معلقة فوق الممر */
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 === 0 ? 0.2 : 0.085;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) starShape.moveTo(px, py);
+      else starShape.lineTo(px, py);
+    }
+    starShape.closePath();
+    const hangGeo = new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.035,
+      bevelEnabled: true,
+      bevelSize: 0.012,
+      bevelThickness: 0.008,
+      bevelSegments: 1,
+    });
+    const hangMat = new THREE.MeshStandardMaterial({
+      color: 0xf0c96a,
+      metalness: 0.6,
+      roughness: 0.28,
+      emissive: 0x3a2600,
+      emissiveIntensity: 0.55,
+    });
+    const hangStringMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.55 });
+    const hangSpots = [[0, -1.2], [0, -5.0], [0, -8.6], [-5.6, -5.0], [5.6, -5.0]];
+    for (const [hx, hz] of hangSpots) {
+      const star = new THREE.Mesh(hangGeo, hangMat);
+      star.position.set(hx, 4.0, hz);
+      star.rotation.y = (Math.random() - 0.5) * 0.5;
+      const str = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.006, ROOM_H - 4.2, 4),
+        hangStringMat
+      );
+      str.position.set(hx, (ROOM_H + 4.0) / 2, hz);
+      roomGroup.add(star, str);
+      partyHangingStars.push({ star, baseY: 4.0, phase: Math.random() * 6 });
+    }
+
+    /* وميض نجوم صغيرة تحت السقف */
+    const twinkleCanvas = document.createElement('canvas');
+    twinkleCanvas.width = twinkleCanvas.height = 64;
+    const tx = twinkleCanvas.getContext('2d');
+    const tgr = tx.createRadialGradient(32, 32, 1, 32, 32, 30);
+    tgr.addColorStop(0, 'rgba(255, 250, 230, 1)');
+    tgr.addColorStop(0.25, 'rgba(255, 226, 160, 0.75)');
+    tgr.addColorStop(1, 'rgba(255, 210, 120, 0)');
+    tx.fillStyle = tgr;
+    tx.fillRect(0, 0, 64, 64);
+    tx.fillStyle = 'rgba(255, 246, 214, 0.95)';
+    tx.shadowColor = '#ffe9b0';
+    tx.shadowBlur = 8;
+    tx.beginPath();
+    tx.moveTo(32, 3);
+    tx.lineTo(37, 27);
+    tx.lineTo(61, 32);
+    tx.lineTo(37, 37);
+    tx.lineTo(32, 61);
+    tx.lineTo(27, 37);
+    tx.lineTo(3, 32);
+    tx.lineTo(27, 27);
+    tx.closePath();
+    tx.fill();
+    const twinkleTex = new THREE.CanvasTexture(twinkleCanvas);
+    twinkleTex.colorSpace = THREE.SRGBColorSpace;
+    for (let i = 0; i < 20; i++) {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: twinkleTex,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      const base = 0.28 + Math.random() * 0.3;
+      sp.position.set(
+        (Math.random() - 0.5) * (ROOM_SIZE - 2),
+        ROOM_H - 0.16,
+        (Math.random() - 0.5) * (ROOM_SIZE - 2)
+      );
+      sp.scale.setScalar(base);
+      sp.userData = { base, phase: Math.random() * 6 };
+      roomGroup.add(sp);
+      partyStars.push(sp);
+    }
+  }
 
   /* البالونات: حول الكعكة وعلى الجدران */
   const balloonSpots = [];
@@ -713,6 +919,150 @@ const partyFlames = [];
     roomGroup.add(gBox(0.05, size + 0.02, 0.05, ribbonMat, gx, size / 2, 2.75));
   });
 
+  /* ==================== مقاعد الجمهور الأنيقة ==================== */
+  {
+    /* نسيج قماشي دقيق يضيف واقعية للمقاعد */
+    const fabricCanvas = document.createElement('canvas');
+    fabricCanvas.width = fabricCanvas.height = 64;
+    const fx = fabricCanvas.getContext('2d');
+    fx.fillStyle = '#9a9a9a';
+    fx.fillRect(0, 0, 64, 64);
+    fx.strokeStyle = '#c9c9c9';
+    fx.lineWidth = 1;
+    for (let i = 0; i < 64; i += 3) {
+      fx.beginPath();
+      fx.moveTo(i + 0.5, 0);
+      fx.lineTo(i + 0.5, 64);
+      fx.stroke();
+      fx.beginPath();
+      fx.moveTo(0, i + 0.5);
+      fx.lineTo(64, i + 0.5);
+      fx.stroke();
+    }
+    const fabricTex = new THREE.CanvasTexture(fabricCanvas);
+    fabricTex.wrapS = fabricTex.wrapT = THREE.RepeatWrapping;
+    fabricTex.repeat.set(2, 2);
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xd8b45a,
+      metalness: 0.55,
+      roughness: 0.3,
+      emissive: 0x241a00,
+      emissiveIntensity: 0.4,
+    });
+    const cushionMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8ef,
+      roughness: 0.88,
+      bumpMap: fabricTex,
+      bumpScale: 0.035,
+    });
+
+    const chairSpots = [];
+    for (const z of SEAT_ROWS) {
+      for (const x of SEAT_COLS) {
+        chairSpots.push([x, z], [-x, z]);
+      }
+    }
+
+    const dummy = new THREE.Object3D();
+    const inst = (geo, mat, count) => {
+      const m = new THREE.InstancedMesh(geo, mat, count);
+      m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      roomGroup.add(m);
+      return m;
+    };
+
+    const legGeo = new THREE.CylinderGeometry(0.026, 0.016, 0.46, 8);
+    const seatFrameGeo = new THREE.BoxGeometry(0.46, 0.04, 0.46);
+    const cushionGeo = new RoundedBoxGeometry(0.46, 0.09, 0.46, 3, 0.03);
+    const postGeo = new THREE.BoxGeometry(0.035, 0.64, 0.035);
+    const railGeo = new THREE.BoxGeometry(0.46, 0.035, 0.035);
+    const backGeo = new RoundedBoxGeometry(0.42, 0.52, 0.07, 3, 0.025);
+
+    const legs = inst(legGeo, goldMat, chairSpots.length * 4);
+    const seatFrames = inst(seatFrameGeo, goldMat, chairSpots.length);
+    const cushions = inst(cushionGeo, cushionMat, chairSpots.length);
+    const posts = inst(postGeo, goldMat, chairSpots.length * 2);
+    const rails = inst(railGeo, goldMat, chairSpots.length * 2);
+    const backs = inst(backGeo, cushionMat, chairSpots.length);
+
+    let iLeg = 0;
+    let iFrame = 0;
+    let iCushion = 0;
+    let iPost = 0;
+    let iRail = 0;
+    let iBack = 0;
+    for (const [cx, cz] of chairSpots) {
+      for (const [ox, oz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
+        dummy.position.set(cx + ox, 0.23, cz + oz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        legs.setMatrixAt(iLeg++, dummy.matrix);
+      }
+      dummy.position.set(cx, 0.44, cz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      seatFrames.setMatrixAt(iFrame++, dummy.matrix);
+
+      dummy.position.set(cx, 0.495, cz);
+      dummy.updateMatrix();
+      cushions.setMatrixAt(iCushion++, dummy.matrix);
+
+      for (const px of [-0.215, 0.215]) {
+        dummy.position.set(cx + px, 0.78, cz - 0.21);
+        dummy.updateMatrix();
+        posts.setMatrixAt(iPost++, dummy.matrix);
+      }
+      for (const py of [0.5, 1.06]) {
+        dummy.position.set(cx, py, cz - 0.21);
+        dummy.updateMatrix();
+        rails.setMatrixAt(iRail++, dummy.matrix);
+      }
+      dummy.position.set(cx, 0.79, cz - 0.175);
+      dummy.rotation.set(-0.06, 0, 0);
+      dummy.updateMatrix();
+      backs.setMatrixAt(iBack++, dummy.matrix);
+    }
+    for (const m of [legs, seatFrames, cushions, posts, rails, backs]) {
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+
+    /* ظل ناعم يثبّت المقاعد على الأرض */
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = shadowCanvas.height = 256;
+    const sx = shadowCanvas.getContext('2d');
+    const sgr = sx.createRadialGradient(128, 128, 30, 128, 128, 128);
+    sgr.addColorStop(0, 'rgba(40, 24, 50, 0.30)');
+    sgr.addColorStop(0.7, 'rgba(40, 24, 50, 0.13)');
+    sgr.addColorStop(1, 'rgba(40, 24, 50, 0)');
+    sx.fillStyle = sgr;
+    sx.fillRect(0, 0, 256, 256);
+    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+    shadowTex.colorSpace = THREE.SRGBColorSpace;
+    const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
+    for (const side of [-1, 1]) {
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.4), shadowMat);
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.set(side * 5.9, 0.008, -5.0);
+      roomGroup.add(sh);
+    }
+
+    /* ممر فخم بين المقاعد */
+    const runnerMat = new THREE.MeshStandardMaterial({ color: 0xffe6ee, roughness: 0.92 });
+    const runner = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 13.4), runnerMat);
+    runner.rotation.x = -Math.PI / 2;
+    runner.position.set(0, 0.012, -3.3);
+    roomGroup.add(runner);
+    const runnerEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd8b45a, metalness: 0.45, roughness: 0.4 });
+    for (const ex of [-1.5, 1.5]) {
+      const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 13.4), runnerEdgeMat);
+      edge.rotation.x = -Math.PI / 2;
+      edge.position.set(ex, 0.013, -3.3);
+      roomGroup.add(edge);
+    }
+  }
+
   /* قصاصات ملوّنة متطايرة */
   for (let i = 0; i < 26; i++) {
     const m = new THREE.Mesh(
@@ -744,13 +1094,85 @@ function updateParty(t, dt) {
     f.glow.material.opacity = 0.7 + Math.sin(t * 15 + f.phase) * 0.25;
     f.glow.scale.setScalar(0.3 + Math.sin(t * 9 + f.phase) * 0.05);
   }
+  /* نجوم السقف تتلألأ */
+  for (const s of partyStars) {
+    const tw = 0.45 + Math.sin(t * 2.4 + s.userData.phase) * 0.35;
+    s.material.opacity = Math.max(0.08, tw);
+    s.scale.setScalar(s.userData.base * (0.8 + tw * 0.4));
+  }
+  for (const h of partyHangingStars) {
+    h.star.rotation.y = Math.sin(t * 0.6 + h.phase) * 0.45;
+    h.star.position.y = h.baseY + Math.sin(t * 1.3 + h.phase) * 0.04;
+  }
 }
 
 const enterBtn = document.getElementById('enterBtn');
 
+/* موسيقى الحفلة: تبدأ عند الضغط على زر الدخول بمستوى 20% */
+function setMusicMuted(muted) {
+  musicMuted = muted;
+  if (birthdayMusicGain) {
+    birthdayMusicGain.gain.value = muted ? 0 : 0.2;
+  } else if (birthdayMusic) {
+    birthdayMusic.volume = muted ? 0 : 0.2;
+  }
+  if (musicBtn) {
+    musicBtn.textContent = muted ? '🔇' : '🔊';
+    musicBtn.classList.toggle('muted', muted);
+    musicBtn.setAttribute('aria-label', muted ? 'تشغيل الموسيقى' : 'كتم الموسيقى');
+  }
+}
+
+function startBirthdayMusic() {
+  if (!birthdayMusic) return;
+  try {
+    initAudio();
+    birthdayMusic.pause();
+    birthdayMusic.currentTime = 0;
+    if (audioCtx) {
+      try {
+        if (!birthdayMusicSource) {
+          birthdayMusicSource = audioCtx.createMediaElementSource(birthdayMusic);
+          birthdayMusicGain = audioCtx.createGain();
+          birthdayMusicSource.connect(birthdayMusicGain);
+          birthdayMusicGain.connect(audioCtx.destination);
+        }
+        birthdayMusic.volume = 1;
+      } catch {}
+    }
+    setMusicMuted(musicMuted);
+    if (musicBtn) musicBtn.classList.add('show');
+    const p = birthdayMusic.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch {}
+}
+
+function stopBirthdayMusic() {
+  if (!birthdayMusic) return;
+  try {
+    birthdayMusic.pause();
+    birthdayMusic.currentTime = 0;
+  } catch {}
+  if (musicBtn) musicBtn.classList.remove('show');
+}
+
+if (musicBtn) {
+  musicBtn.addEventListener('click', () => {
+    setMusicMuted(!musicMuted);
+    if (!musicMuted) {
+      initAudio();
+      if (birthdayMusic && birthdayMusic.paused) {
+        const p = birthdayMusic.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    }
+  });
+}
+
 enterBtn.addEventListener('click', () => {
   if (state.mode !== 'playing' || insideRoom) return;
   insideRoom = true;
+  startBirthdayMusic();
   player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 4.5);
   player.rotation.y = Math.PI;
   height = 0;
@@ -1554,6 +1976,7 @@ function resetGame() {
   auraOn = false;
   auraBtn.classList.remove('active');
   insideRoom = false;
+  stopBirthdayMusic();
   updateHUD();
 }
 
@@ -1667,6 +2090,14 @@ async function loadServers() {
       status: `${location.origin}/status`,
     });
   }
+  /* إزالة التكرار (مثلاً عند فتح رابط النفق العام نفسه) */
+  const seen = new Set();
+  servers = servers.filter((s) => {
+    const key = String(s.url || '').replace(/\/ws\/?$/, '').toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 async function openServers() {
@@ -1792,6 +2223,23 @@ function updateSara(dt, t) {
       const pushZ = hd - Math.abs(dz);
       if (pushX < pushZ) player.position.x = tx + Math.sign(dx || 1) * hw;
       else player.position.z = tz + Math.sign(dz || 1) * hd;
+    }
+
+    /* كتل المقاعد مصمتة حتى ما تمرّش بين الكراسي */
+    for (const b of SEAT_BLOCKS) {
+      const px = player.position.x - ROOM_POS.x;
+      const pz = player.position.z - ROOM_POS.z;
+      if (px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1) {
+        const dl = px - b.x0;
+        const dr = b.x1 - px;
+        const db = pz - b.z0;
+        const df = b.z1 - pz;
+        const min = Math.min(dl, dr, db, df);
+        if (min === dl) player.position.x = ROOM_POS.x + b.x0;
+        else if (min === dr) player.position.x = ROOM_POS.x + b.x1;
+        else if (min === db) player.position.z = ROOM_POS.z + b.z0;
+        else player.position.z = ROOM_POS.z + b.z1;
+      }
     }
   } else {
     /* جدران النفق */

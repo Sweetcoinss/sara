@@ -281,6 +281,41 @@ body {
   visibility: visible;
 }
 
+/* ==================== زر كتم الموسيقى ==================== */
+#musicBtn {
+  position: fixed;
+  top: calc(130px + env(safe-area-inset-top));
+  left: calc(14px + env(safe-area-inset-left));
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  font-size: 21px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(55, 25, 60, 0.78);
+  color: #ffe6f5;
+  border: 1px solid rgba(255, 150, 220, 0.45);
+  box-shadow: 0 4px 16px rgba(200, 60, 160, 0.3);
+  padding: 0;
+  z-index: 16;
+  touch-action: manipulation;
+  font-family: inherit;
+}
+
+#musicBtn.show {
+  display: flex;
+}
+
+#musicBtn.muted {
+  opacity: 0.65;
+  background: rgba(35, 25, 45, 0.8);
+}
+
+#musicBtn:active {
+  transform: scale(0.94);
+}
+
 /* ==================== الدردشة ==================== */
 #rotateBtn2 {
   position: fixed;

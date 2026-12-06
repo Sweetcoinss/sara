@@ -1,6 +1,7 @@
 /* ================= سيرفر اللعبة: ملفات ثابتة + تعدد لاعبين ================= */
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
@@ -140,6 +141,23 @@ const heartbeat = setInterval(() => {
 wss.on('close', () => clearInterval(heartbeat));
 
 server.listen(PORT, () => {
+  const lan = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const net of list || []) {
+      if (net.family === 'IPv4' && !net.internal) lan.push(net.address);
+    }
+  }
   console.log(`\n🎮 سيرفر اللعبة شغال: http://localhost:${PORT}`);
-  console.log(`   اللاعبون يدخلون من نفس الرابط أو عبر الشبكة المحلية/الأنترنت\n`);
+  for (const ip of lan) console.log(`   من الهاتف/الجهاز الآخر: http://${ip}:${PORT}`);
+  console.log('   اللاعبون يدخلون من نفس الرابط أو عبر الشبكة المحلية/الأنترنت\n');
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n⚠️ المنفذ ${PORT} مستعمل من طرف عملية أخرى.`);
+    console.error('   أوقف السيرفر القديم أو استعمل PORT=8788 node server.js\n');
+  } else {
+    console.error('\n⚠️ خطأ في السيرفر:', err.message, '\n');
+  }
+  process.exitCode = 1;
 });

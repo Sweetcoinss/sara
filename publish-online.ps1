@@ -16,7 +16,12 @@ if (-not (Test-Path $cloudflared)) {
 }
 
 Write-Host 'Starting game server on :8787 ...'
-$server = Start-Process node -ArgumentList 'server.js' -WorkingDirectory (Join-Path $root 'server') -PassThru -WindowStyle Hidden
+$listening = Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue
+if (-not $listening) {
+  $server = Start-Process node -ArgumentList 'server.js' -WorkingDirectory (Join-Path $root 'server') -PassThru -WindowStyle Hidden
+} else {
+  Write-Host 'Game server is already running on :8787 - reusing it.'
+}
 
 $log = Join-Path $env:TEMP 'cloudflared-sara.log'
 Remove-Item $log -ErrorAction SilentlyContinue
