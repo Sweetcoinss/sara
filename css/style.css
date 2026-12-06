@@ -281,6 +281,39 @@ body {
   visibility: visible;
 }
 
+/* ==================== زر الجلوس/الوقوف ==================== */
+#sitBtn {
+  position: fixed;
+  bottom: calc(200px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  padding: 12px 34px;
+  font-size: 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd166, #ff8fbe);
+  color: #2a1030;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 28px rgba(255, 140, 190, 0.55);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0.2s;
+  font-family: inherit;
+  font-weight: 900;
+  min-height: auto;
+}
+
+#sitBtn.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+#sitBtn.standing {
+  background: linear-gradient(135deg, #b388ff, #7ee8ff);
+  color: #12052e;
+  box-shadow: 0 6px 28px rgba(140, 100, 255, 0.55);
+}
+
 /* ==================== زر كتم الموسيقى ==================== */
 #musicBtn {
   position: fixed;

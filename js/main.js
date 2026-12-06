@@ -37,6 +37,7 @@ const auraBtn = document.getElementById('auraBtn');
 const toast = document.getElementById('toast');
 const birthdayMusic = document.getElementById('birthdayMusic');
 const musicBtn = document.getElementById('musicBtn');
+const sitBtn = document.getElementById('sitBtn');
 let birthdayMusicSource = null;
 let birthdayMusicGain = null;
 let musicMuted = false;
@@ -287,6 +288,19 @@ const SEAT_BLOCKS = [
   { x0: -8.55, x1: -3.25, z0: -8.0, z1: -2.05 },
   { x0: 3.25, x1: 8.55, z0: -8.0, z1: -2.05 },
 ];
+
+/* أماكن الجلوس: كل كراسي الجمهور + كرسي سارة الخاص عند الكعكة */
+const SEAT_SPOTS = [];
+for (const z of SEAT_ROWS) {
+  for (const x of SEAT_COLS) {
+    SEAT_SPOTS.push({ x, z, yaw: 0 });
+    SEAT_SPOTS.push({ x: -x, z, yaw: 0 });
+  }
+}
+const THRONE_SPOT = { x: 0, z: 3.75, yaw: Math.PI, throne: true };
+SEAT_SPOTS.push(THRONE_SPOT);
+let sitting = false;
+let seatedSpot = null;
 
 const gBox = (w, h, d, m, x = 0, y = 0, z = 0) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -957,12 +971,7 @@ const partyHangingStars = [];
       bumpScale: 0.035,
     });
 
-    const chairSpots = [];
-    for (const z of SEAT_ROWS) {
-      for (const x of SEAT_COLS) {
-        chairSpots.push([x, z], [-x, z]);
-      }
-    }
+    const chairSpots = SEAT_SPOTS.filter((s) => !s.throne).map((s) => [s.x, s.z]);
 
     const dummy = new THREE.Object3D();
     const inst = (geo, mat, count) => {
@@ -1026,6 +1035,87 @@ const partyHangingStars = [];
     for (const m of [legs, seatFrames, cushions, posts, rails, backs]) {
       m.instanceMatrix.needsUpdate = true;
       m.computeBoundingSphere();
+    }
+
+    /* كرسي سارة الخاص عند الكعكة، مقابل الجمهور */
+    {
+      const throne = new THREE.Group();
+      throne.position.set(THRONE_SPOT.x, 0, THRONE_SPOT.z);
+      throne.rotation.y = THRONE_SPOT.yaw;
+
+      const velvetMat = new THREE.MeshStandardMaterial({
+        color: 0xc2185b,
+        roughness: 0.75,
+        bumpMap: fabricTex,
+        bumpScale: 0.03,
+      });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: 0xe7c26a,
+        metalness: 0.65,
+        roughness: 0.28,
+        emissive: 0x2a1c00,
+        emissiveIntensity: 0.4,
+      });
+
+      const round = (w, h, d, mat, x, y, z) => {
+        const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 0.03), mat);
+        m.position.set(x, y, z);
+        throne.add(m);
+        return m;
+      };
+
+      /* قاعدة وأرجل ذهبية */
+      round(1.0, 0.07, 0.96, trimMat, 0, 0.035, 0);
+      for (const lx of [-0.38, 0.38]) {
+        for (const lz of [-0.36, 0.36]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.026, 0.5, 8), trimMat);
+          leg.position.set(lx, 0.28, lz);
+          throne.add(leg);
+        }
+      }
+      /* المقعد المخملي */
+      round(0.82, 0.08, 0.8, trimMat, 0, 0.55, 0);
+      round(0.76, 0.13, 0.72, velvetMat, 0, 0.65, 0);
+      /* مساند الأيدي */
+      for (const ax of [-0.41, 0.41]) {
+        round(0.07, 0.07, 0.72, trimMat, ax, 0.9, 0);
+        for (const az of [-0.28, 0.28]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.28, 8), trimMat);
+          post.position.set(ax, 0.76, az);
+          throne.add(post);
+        }
+      }
+      /* ظهر عالٍ فخم */
+      round(0.8, 1.25, 0.14, velvetMat, 0, 1.2, -0.34);
+      round(0.9, 0.1, 0.18, trimMat, 0, 1.85, -0.34);
+      round(0.08, 1.25, 0.18, trimMat, -0.44, 1.2, -0.34);
+      round(0.08, 1.25, 0.18, trimMat, 0.44, 1.2, -0.34);
+      /* أزرار تنجيد ذهبية */
+      for (const [bx, by] of [[0, 1.1], [-0.18, 1.32], [0.18, 1.32], [0, 1.54]]) {
+        const button = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), trimMat);
+        button.position.set(bx, by, -0.262);
+        throne.add(button);
+      }
+      /* تاج صغير فوق الظهر */
+      const crown = new THREE.Group();
+      crown.position.set(0, 1.98, -0.34);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.1, 12), trimMat);
+      crown.add(band);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 8), trimMat);
+        spike.position.set(Math.cos(a) * 0.13, 0.11, Math.sin(a) * 0.13);
+        crown.add(spike);
+      }
+      const gem = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff4d9a, emissive: 0xff2d7a, emissiveIntensity: 0.9, roughness: 0.25 })
+      );
+      gem.position.set(0, 0.02, 0.15);
+      crown.add(gem);
+      throne.add(crown);
+
+      roomGroup.add(throne);
     }
 
     /* ظل ناعم يثبّت المقاعد على الأرض */
@@ -1172,14 +1262,87 @@ if (musicBtn) {
 enterBtn.addEventListener('click', () => {
   if (state.mode !== 'playing' || insideRoom) return;
   insideRoom = true;
+  sitting = false;
+  seatedSpot = null;
+  sitBtn.classList.remove('show', 'standing');
   startBirthdayMusic();
-  player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 4.5);
+  player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 5.7);
   player.rotation.y = Math.PI;
   height = 0;
   vy = 0;
   player.visible = false;
   showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
   enterBtn.classList.remove('show');
+});
+
+/* ==================== الجلوس على الكراسي ==================== */
+function nearestSeat() {
+  if (!insideRoom) return null;
+  const px = player.position.x - ROOM_POS.x;
+  const pz = player.position.z - ROOM_POS.z;
+  let best = null;
+  let bestD = 1.15;
+  for (const s of SEAT_SPOTS) {
+    const d = Math.hypot(px - s.x, pz - s.z);
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
+function sitOn(seat) {
+  if (!seat) return;
+  sitting = true;
+  seatedSpot = seat;
+  vel.set(0, 0, 0);
+  height = 0;
+  vy = 0;
+  onGround = true;
+  jumpQueued = 0;
+  player.position.set(ROOM_POS.x + seat.x, 0, ROOM_POS.z + seat.z);
+  player.rotation.y = seat.yaw;
+  lookPitch = 0;
+  sitBtn.textContent = 'قف 🧍';
+  sitBtn.classList.add('show', 'standing');
+  beep(660, 0.08, 'sine', 0.06);
+  beep(990, 0.1, 'sine', 0.05, 0.08);
+  showToast(seat.throne ? 'جلستِ على كرسي عيد الميلاد 👑' : 'جلستِ على الكرسي 🪑', 1800);
+}
+
+function standUp() {
+  if (!sitting || !seatedSpot) return;
+  const seat = seatedSpot;
+  sitting = false;
+  seatedSpot = null;
+  let sx = seat.x;
+  let sz = seat.z + 0.72;
+  if (seat.throne) {
+    /* قف بجانب عرش الكعكة */
+    sx = seat.x + 1.25;
+    sz = seat.z;
+  } else if (Math.abs(seat.x) > 3.4 && seat.z < -2.6) {
+    /* الكراسي المجاورة للممر: قف في الممر */
+    sx = seat.x - Math.sign(seat.x) * 0.72;
+    sz = seat.z;
+  }
+  player.position.set(ROOM_POS.x + sx, 0, ROOM_POS.z + sz);
+  player.rotation.y = seat.yaw;
+  vel.set(0, 0, 0);
+  height = 0;
+  vy = 0;
+  onGround = true;
+  jumpQueued = 0;
+  sitBtn.textContent = 'اجلس 🪑';
+  sitBtn.classList.remove('show', 'standing');
+  beep(520, 0.08, 'sine', 0.05);
+}
+
+sitBtn.addEventListener('click', () => {
+  if (state.mode !== 'playing' || !insideRoom) return;
+  if (sitting) standUp();
+  else sitOn(nearestSeat());
 });
 
 /* ==================== نصوص طائرة ==================== */
@@ -1400,7 +1563,7 @@ const joy = { x: 0, y: 0, active: false, pointerId: null, cx: 0, cy: 0 };
 
 /* عصا تحكم عائمة: المس أي مكان في النصف الأيسر من الشاشة */
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.clientX > window.innerWidth * 0.5 || joy.active) return;
+  if (sitting || e.clientX > window.innerWidth * 0.5 || joy.active) return;
   joy.active = true;
   joy.pointerId = e.pointerId;
   joy.cx = e.clientX;
@@ -1445,6 +1608,7 @@ canvas.addEventListener('pointercancel', joyEnd);
 
 jumpBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (sitting) return;
   jumpQueued = 0.15;
 });
 
@@ -1976,6 +2140,9 @@ function resetGame() {
   auraOn = false;
   auraBtn.classList.remove('active');
   insideRoom = false;
+  sitting = false;
+  seatedSpot = null;
+  sitBtn.classList.remove('show', 'standing');
   stopBirthdayMusic();
   updateHUD();
 }
@@ -2170,6 +2337,17 @@ function dampAngle(current, target, lambda, dt) {
 }
 
 function updateSara(dt, t) {
+  /* أثناء الجلوس: لا حركة ولا قفز، والكاميرا فقط تدور بالنظر */
+  if (sitting) {
+    vel.set(0, 0, 0);
+    height = 0;
+    vy = 0;
+    onGround = true;
+    jumpQueued = 0;
+    player.position.y = 0;
+    return;
+  }
+
   let x = joy.x;
   let z = joy.y;
   if (keys['w'] || keys['arrowup']) z -= 1;
@@ -2240,6 +2418,20 @@ function updateSara(dt, t) {
         else if (min === db) player.position.z = ROOM_POS.z + b.z0;
         else player.position.z = ROOM_POS.z + b.z1;
       }
+    }
+
+    /* كرسي الكعكة مصمت أيضاً */
+    const thx = ROOM_POS.x + THRONE_SPOT.x;
+    const thz = ROOM_POS.z + THRONE_SPOT.z;
+    const thw = 0.52;
+    const thd = 0.55;
+    const tdx = player.position.x - thx;
+    const tdz = player.position.z - thz;
+    if (Math.abs(tdx) < thw && Math.abs(tdz) < thd) {
+      const pushX = thw - Math.abs(tdx);
+      const pushZ = thd - Math.abs(tdz);
+      if (pushX < pushZ) player.position.x = thx + Math.sign(tdx || 1) * thw;
+      else player.position.z = thz + Math.sign(tdz || 1) * thd;
     }
   } else {
     /* جدران النفق */
@@ -2519,6 +2711,13 @@ function animate() {
     const doorDist = Math.hypot(player.position.x - doorTarget.x, player.position.z - doorTarget.z);
     enterBtn.classList.toggle('show', !insideRoom && doorDist < ENTER_RADIUS);
     enterBtn.textContent = 'دخول 🚪';
+
+    /* زر الجلوس: يظهر قرب أي كرسي أو أثناء الجلوس */
+    if (insideRoom) {
+      sitBtn.classList.toggle('show', sitting || !!nearestSeat());
+    } else {
+      sitBtn.classList.remove('show', 'standing');
+    }
     if (insideRoom || doorDist < 9) guideEl.classList.remove('show');
 
     /* إعادة توليد الرموز */
@@ -2601,9 +2800,10 @@ function animate() {
     const fx = Math.sin(player.rotation.y) * cp;
     const fz = Math.cos(player.rotation.y) * cp;
     const fy = Math.sin(lookPitch);
-    const eye = new THREE.Vector3(player.position.x, player.position.y + 1.42, player.position.z);
+    const eyeH = sitting ? (seatedSpot && seatedSpot.throne ? 1.2 : 1.05) : 1.42;
+    const eye = new THREE.Vector3(player.position.x, player.position.y + eyeH, player.position.z);
     camera.position.lerp(eye, 1 - Math.pow(0.0005, dt));
-    camera.lookAt(player.position.x + fx * 4, player.position.y + 1.42 + fy * 4, player.position.z + fz * 4);
+    camera.lookAt(player.position.x + fx * 4, player.position.y + eyeH + fy * 4, player.position.z + fz * 4);
   } else {
     const view = state.mode === 'menu' ? menuCamOffset : camOffset;
     let tx = player.position.x;
