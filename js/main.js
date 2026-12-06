@@ -55,7 +55,7 @@ function showToast(msg, ms = 2800) {
 const loadingOverlay = document.getElementById('loadingOverlay');
 const loadingBar = document.getElementById('loadingBar');
 const loadingText = document.getElementById('loadingText');
-const ASSET_TOTAL = 4; /* مجسمان + صورتان للمعرض */
+let ASSET_TOTAL = 2; /* مجسمان + صور المعرض */
 let assetsDone = 0;
 function assetDone() {
   assetsDone++;
@@ -266,6 +266,11 @@ scene.add(stars);
 
 /* ==================== باب المعرض وغرفة الصور ==================== */
 const ROOM_POS = new THREE.Vector3(60, 0, 60);
+const ROOM_SIZE = 22;
+const ROOM_HALF_W = ROOM_SIZE / 2;
+const ROOM_HALF_D = ROOM_SIZE / 2;
+const ROOM_HALF = ROOM_HALF_W;
+const ROOM_H = 5.4;
 const ENTER_RADIUS = 1.8;
 let insideRoom = false;
 
@@ -373,13 +378,13 @@ scene.add(roomGroup);
     x.fillRect(32, 32, 32, 32);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(7, 7);
+    t.repeat.set(ROOM_SIZE / 2, ROOM_SIZE / 2);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
   const floorMat = new THREE.MeshStandardMaterial({ map: checkerTexture('#ffffff', '#ffcfe0'), roughness: 0.85 });
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE), floorMat);
   floor.rotation.x = -Math.PI / 2;
   roomGroup.add(floor);
 
@@ -399,59 +404,104 @@ scene.add(roomGroup);
   rug2.position.y = 0.02;
   roomGroup.add(rug2);
 
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), ceilMat);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE), ceilMat);
   ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = 4.2;
+  ceil.position.y = ROOM_H;
   roomGroup.add(ceil);
 
   const wall = (x, z, ry) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.2), wallMat);
-    m.position.set(x, 2.1, z);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_SIZE, ROOM_H), wallMat);
+    m.position.set(x, ROOM_H / 2, z);
     m.rotation.y = ry;
     roomGroup.add(m);
   };
-  wall(0, -7, 0);
-  wall(0, 7, Math.PI);
-  wall(-7, 0, Math.PI / 2);
-  wall(7, 0, -Math.PI / 2);
+  wall(0, -ROOM_HALF_D, 0);
+  wall(0, ROOM_HALF_D, Math.PI);
+  wall(-ROOM_HALF_W, 0, Math.PI / 2);
+  wall(ROOM_HALF_W, 0, -Math.PI / 2);
 
-  const roomLight = new THREE.PointLight(0xfff6e8, 40, 20);
-  roomLight.position.set(0, 3.9, 0);
+  const roomLight = new THREE.PointLight(0xfff6e8, 40, ROOM_SIZE * 1.2);
+  roomLight.position.set(0, ROOM_H - 1.5, 0);
   roomGroup.add(roomLight);
-  const roomLight2 = new THREE.PointLight(0xffd9ec, 14, 15);
+  const roomLight2 = new THREE.PointLight(0xffd9ec, 14, ROOM_SIZE);
   roomLight2.position.set(-4, 3, -3);
   roomGroup.add(roomLight2);
 
   const texLoader = new THREE.TextureLoader();
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.55 });
 
-  const bdayTex1 = texLoader.load('assets/gallery/sarah-birthday-1.png', () => assetDone());
-  const bdayTex2 = texLoader.load('assets/gallery/sarah-birthday-2.png', () => assetDone());
-  bdayTex1.colorSpace = THREE.SRGBColorSpace;
-  bdayTex2.colorSpace = THREE.SRGBColorSpace;
+  /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد نُزّلت من Wikimedia Commons */
+  const galleryPaths = [
+    'assets/gallery/sarah-birthday-1.png',
+    'assets/gallery/sarah-birthday-2.png',
+    'assets/gallery/web-birthday-1.jpg',
+    'assets/gallery/web-birthday-2.jpg',
+    'assets/gallery/web-birthday-3.jpg',
+    'assets/gallery/web-birthday-4.jpg',
+    'assets/gallery/web-birthday-5.jpg',
+    'assets/gallery/web-birthday-6.jpg',
+    'assets/gallery/web-birthday-7.jpg',
+    'assets/gallery/web-birthday-8.jpg',
+  ];
 
-  function addFrame(tex, x, y, z, ry, size) {
+  function loadGalleryTexture(url) {
+    ASSET_TOTAL++;
+    const tex = texLoader.load(url, () => {
+      /* قصّ الصورة لتملأ الإطار بدون تمطيط */
+      const img = tex.image;
+      if (img && img.width && img.height) {
+        const targetAspect = 1.25;
+        const imgAspect = img.width / img.height;
+        if (imgAspect > targetAspect) {
+          tex.repeat.x = targetAspect / imgAspect;
+          tex.offset.x = (1 - tex.repeat.x) / 2;
+        } else {
+          tex.repeat.y = imgAspect / targetAspect;
+          tex.offset.y = (1 - tex.repeat.y) / 2;
+        }
+        tex.needsUpdate = true;
+      }
+      assetDone();
+    }, undefined, () => assetDone());
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  const galleryTextures = galleryPaths.map((url) => loadGalleryTexture(url));
+
+  function addFrame(tex, x, y, z, ry, w, h = w) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = ry;
-    g.add(gBox(size + 0.22, size + 0.22, 0.1, frameMat));
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex }));
+    g.add(gBox(w + 0.22, h + 0.22, 0.1, frameMat));
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
     pic.position.z = 0.06;
     g.add(pic);
-    const caption = makeTextSprite('🎂 سارة', '#b06ab3', 0.3);
-    caption.position.set(0, -(size / 2) - 0.4, 0.08);
-    g.add(caption);
     roomGroup.add(g);
   }
-  /* الجدار الخلفي */
-  addFrame(bdayTex1, -3.0, 2.5, -6.9, 0, 2.4);
-  addFrame(bdayTex2, 3.0, 2.5, -6.9, 0, 2.4);
-  /* الجانبان */
-  addFrame(bdayTex2, -6.9, 2.4, 0, Math.PI / 2, 2.0);
-  addFrame(bdayTex1, 6.9, 2.4, 0, -Math.PI / 2, 2.0);
-  /* الجدار الأمامي (بجانب المدخل) */
-  addFrame(bdayTex1, -4.6, 2.2, 6.9, Math.PI, 1.6);
-  addFrame(bdayTex2, 4.6, 2.2, 6.9, Math.PI, 1.6);
+
+  const wallInset = 0.08;
+  const gallerySpan = ROOM_SIZE - 6;
+
+  /* الجدار الخلفي: 6 صور كبيرة */
+  for (let i = 0; i < 6; i++) {
+    const x = -gallerySpan / 2 + (i / 5) * gallerySpan;
+    addFrame(galleryTextures[i % galleryTextures.length], x, 2.35, -ROOM_HALF_D + wallInset, 0, 1.7, 1.35);
+  }
+  /* الجدار الأيسر: 6 صور */
+  for (let i = 0; i < 6; i++) {
+    const z = -gallerySpan / 2 + (i / 5) * gallerySpan;
+    addFrame(galleryTextures[(i + 2) % galleryTextures.length], -ROOM_HALF_W + wallInset, 2.25, z, Math.PI / 2, 1.5, 1.2);
+  }
+  /* الجدار الأيمن: 6 صور */
+  for (let i = 0; i < 6; i++) {
+    const z = -gallerySpan / 2 + (i / 5) * gallerySpan;
+    addFrame(galleryTextures[(i + 5) % galleryTextures.length], ROOM_HALF_W - wallInset, 2.25, z, -Math.PI / 2, 1.5, 1.2);
+  }
+  /* الجدار الأمامي: 4 صور */
+  for (let i = 0; i < 4; i++) {
+    const x = -gallerySpan / 2 + (i / 3) * gallerySpan;
+    addFrame(galleryTextures[(i + 7) % galleryTextures.length], x, 2.2, ROOM_HALF_D - wallInset, Math.PI, 1.5, 1.2);
+  }
 }
 
 /* ==================== زينة عيد الميلاد ==================== */
@@ -464,7 +514,7 @@ const partyFlames = [];
 
   /* البانر */
   const banner = makeTextSprite('🎉 عيد ميلاد سعيد 🎂', '#ff6ec0', 0.62);
-  banner.position.set(0, 3.8, -6.8);
+  banner.position.set(0, ROOM_H - 0.7, -ROOM_HALF_D + 0.25);
   roomGroup.add(banner);
 
   /* البالونات: حول الكعكة وعلى الجدران */
@@ -474,10 +524,12 @@ const partyFlames = [];
       balloonSpots.push([side * (1.15 + k * 0.4), 1.9 + k * 0.55, 2 - k * 0.3]);
     }
   }
-  for (let i = 0; i < 6; i++) balloonSpots.push([-5 + i * 2, 2.7 + (i % 2) * 0.5, -6.55]);
+  for (let i = 0; i < 6; i++) {
+    balloonSpots.push([-ROOM_HALF_W + 2.5 + (i / 5) * (ROOM_SIZE - 5), 4.15 + (i % 2) * 0.15, -ROOM_HALF_D + 0.45]);
+  }
   for (let i = 0; i < 3; i++) {
-    balloonSpots.push([-6.55, 2.3 + i * 0.55, -3 + i * 3]);
-    balloonSpots.push([6.55, 2.3 + i * 0.55, -3 + i * 3]);
+    balloonSpots.push([-ROOM_HALF_W + 0.45, 3.9 + i * 0.35, -ROOM_HALF_D + 3 + i * ((ROOM_SIZE - 6) / 2)]);
+    balloonSpots.push([ROOM_HALF_W - 0.45, 3.9 + i * 0.35, -ROOM_HALF_D + 3 + i * ((ROOM_SIZE - 6) / 2)]);
   }
   balloonSpots.forEach(([x, y, z], i) => {
     const g = new THREE.Group();
@@ -631,20 +683,21 @@ const partyFlames = [];
 
   /* أعلام معلقة (bunting) على الجدار الأمامي */
   const flagGeo = new THREE.ConeGeometry(0.13, 0.26, 4);
-  for (let i = 0; i <= 12; i++) {
-    const p = i / 12;
+  const flagSpan = ROOM_SIZE - 4;
+  for (let i = 0; i <= 16; i++) {
+    const p = i / 16;
     const flag = new THREE.Mesh(
       flagGeo,
       new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.6 })
     );
     flag.rotation.x = Math.PI;
-    flag.position.set(-5 + p * 10, 3.9 - Math.sin(p * Math.PI) * 0.35, 6.85);
+    flag.position.set(-flagSpan / 2 + p * flagSpan, ROOM_H - 1.0 - Math.sin(p * Math.PI) * 0.35, ROOM_HALF_D - 0.15);
     roomGroup.add(flag);
   }
   const ropeGeo = new THREE.BufferGeometry().setFromPoints(
     Array.from({ length: 25 }, (_, i) => {
       const p = i / 24;
-      return new THREE.Vector3(-5 + p * 10, 3.95 - Math.sin(p * Math.PI) * 0.35, 6.86);
+      return new THREE.Vector3(-flagSpan / 2 + p * flagSpan, ROOM_H - 0.95 - Math.sin(p * Math.PI) * 0.35, ROOM_HALF_D - 0.14);
     })
   );
   roomGroup.add(new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: 0x9999aa })));
@@ -666,7 +719,7 @@ const partyFlames = [];
       new THREE.PlaneGeometry(0.06, 0.09),
       new THREE.MeshBasicMaterial({ color: balloonColors[i % balloonColors.length], side: THREE.DoubleSide })
     );
-    m.position.set((Math.random() - 0.5) * 12, Math.random() * 4, (Math.random() - 0.5) * 12);
+    m.position.set((Math.random() - 0.5) * ROOM_SIZE, Math.random() * (ROOM_H - 0.5), (Math.random() - 0.5) * ROOM_SIZE);
     m.userData = { speed: 0.15 + Math.random() * 0.25, phase: Math.random() * 6 };
     roomGroup.add(m);
     partyConfetti.push(m);
@@ -1722,9 +1775,10 @@ function updateSara(dt, t) {
   const d = Math.hypot(player.position.x, player.position.z);
   if (insideRoom) {
     /* جدران الغرفة تصد اللاعب */
-    const lim = 6.6;
-    player.position.x = THREE.MathUtils.clamp(player.position.x, ROOM_POS.x - lim, ROOM_POS.x + lim);
-    player.position.z = THREE.MathUtils.clamp(player.position.z, ROOM_POS.z - lim, ROOM_POS.z + lim);
+    const limX = ROOM_HALF_W - 0.4;
+    const limZ = ROOM_HALF_D - 0.4;
+    player.position.x = THREE.MathUtils.clamp(player.position.x, ROOM_POS.x - limX, ROOM_POS.x + limX);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, ROOM_POS.z - limZ, ROOM_POS.z + limZ);
 
     /* منع الدخول في الطاولة والكعكة */
     const tx = ROOM_POS.x;
@@ -2013,7 +2067,7 @@ function animate() {
     updateAura(t);
 
     /* باب المعرض */
-    const doorTarget = insideRoom ? new THREE.Vector3(ROOM_POS.x, 0, ROOM_POS.z + 6.8) : outerDoor.position;
+    const doorTarget = insideRoom ? new THREE.Vector3(ROOM_POS.x, 0, ROOM_POS.z + ROOM_HALF_D - 0.2) : outerDoor.position;
     const doorDist = Math.hypot(player.position.x - doorTarget.x, player.position.z - doorTarget.z);
     enterBtn.classList.toggle('show', !insideRoom && doorDist < ENTER_RADIUS);
     enterBtn.textContent = 'دخول 🚪';
