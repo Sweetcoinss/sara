@@ -1033,7 +1033,7 @@ const balloonDummy = new THREE.Object3D();
     }
 
     /* مجسم البالونات من ملف 3D عبر InstancedMesh لتقليل اللاق إلى أقصى حد */
-    propLoader.load('assets/models/balloons.glb?v=20261210i', (gltf) => {
+    propLoader.load('assets/models/balloons.glb?v=20261210j', (gltf) => {
       const template = gltf.scene;
       prepareProp(template);
       let bMesh = null;
@@ -3566,7 +3566,7 @@ function animate() {
     dust.rotation.y += dt * 0.02;
   }
 
-  if (particles.length) updateParticles(dt);
+  updateParticles(dt);
   if (insideRoom) updateParty(t, dt);
   if (bubbles.length) updateBubbles(dt);
 
