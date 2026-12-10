@@ -1279,7 +1279,7 @@ enterBtn.addEventListener('click', () => {
   player.rotation.y = Math.PI;
   height = 0;
   vy = 0;
-  player.visible = false;
+  player.visible = !firstPerson;
   showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
   enterBtn.classList.remove('show');
 });
