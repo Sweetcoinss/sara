@@ -35,6 +35,7 @@ const serverListEl = document.getElementById('serverList');
 const soloBtn = document.getElementById('soloBtn');
 const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
+const viewBtn = document.getElementById('viewBtn');
 const toast = document.getElementById('toast');
 const birthdayMusic = document.getElementById('birthdayMusic');
 const musicBtn = document.getElementById('musicBtn');
@@ -2160,8 +2161,20 @@ auraBtn.addEventListener('click', () => {
   }
 });
 
-/* منظور الشخص الأول فقط */
+/* منظور الشخص: الأول (افتراضي) أو الثالث بزر 👤 — الكاميرا والحركة مجهزتين للمنظورين */
 let firstPerson = true;
+function setFirstPerson(fp) {
+  firstPerson = fp;
+  viewBtn.classList.toggle('active', !fp);
+  viewBtn.title = fp ? 'منظور الشخص الثالث' : 'منظور الشخص الأول';
+  player.visible = !fp;
+  showToast(fp ? 'منظور الشخص الأول' : 'منظور الشخص الثالث', 1500);
+}
+viewBtn.addEventListener('click', () => setFirstPerson(!firstPerson));
+addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.code === 'KeyV' && !e.repeat) setFirstPerson(!firstPerson);
+});
 
 /* النظر باللمس في المنظور الأول */
 let lookPitch = 0;
