@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { buildGirl, buildBoy } from './characters.js';
 import { Network, checkServer } from './net.js';
@@ -136,6 +137,14 @@ renderer.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffffff);
 scene.fog = new THREE.Fog(0xffffff, 18, 46);
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const roomEnv = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+  scene.environmentIntensity = 0.65;
+  roomEnv.dispose();
+  pmrem.dispose();
+}
 
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
 const camOffset = new THREE.Vector3(0, 7.5, 11);
@@ -1648,12 +1657,23 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
       /* إذا كان المجسم ثابتاً بدون هيكل عظمي، نبني له عظام أرجل */
       let hasSkin = false;
       let srcMesh = null;
+      const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
       model.traverse((o) => {
         if (o.isSkinnedMesh) {
           hasSkin = true;
           o.frustumCulled = false;
         }
-        if (o.isMesh && !srcMesh) srcMesh = o;
+        if (o.isMesh) {
+          if (!srcMesh) srcMesh = o;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            mat.envMapIntensity = 0.95;
+            for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) {
+              if (mat[key]) mat[key].anisotropy = maxAniso;
+            }
+          }
+        }
       });
       if (srcMesh && !hasSkin && !(gltf.animations && gltf.animations.length)) {
         const skinned = rigLowerBody(srcMesh);
@@ -1702,8 +1722,8 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   );
 }
 
-loadGlbCharacter('assets/models/kagome.glb?v=20261210a', 'girl', true);
-loadGlbCharacter('assets/models/jasser.glb?v=20261210a', 'jasser', false);
+loadGlbCharacter('assets/models/kagome.glb?v=20261210d', 'girl', true);
+loadGlbCharacter('assets/models/jasser.glb?v=20261210d', 'jasser', false);
 
 /* ==================== المدخلات ==================== */
 const keys = {};
