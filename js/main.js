@@ -1609,7 +1609,7 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   );
 }
 
-const loadJasser = () => loadGlbCharacter('assets/models/jasser-animated.glb?v=20261210b', 'jasser', false);
+const loadJasser = () => loadGlbCharacter('assets/models/jasser-animated.glb?v=20261210e', 'jasser', false);
 loadGlbCharacter('assets/models/kagome.glb?v=20261207p', 'girl', true, loadJasser);
 
 /* ==================== المدخلات ==================== */
