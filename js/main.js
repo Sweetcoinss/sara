@@ -338,6 +338,15 @@ const ROOM_H = 5.4;
 const ENTER_RADIUS = 1.8;
 let insideRoom = false;
 
+/* غرفة الحفلة الليلية خلف باب العرش */
+const PARTY_POS = new THREE.Vector3(60, 0, 96);
+const PARTY_SIZE = 20;
+const PARTY_HALF_W = PARTY_SIZE / 2;
+const PARTY_HALF_D = PARTY_SIZE / 2;
+const PARTY_H = 5.2;
+let inParty = false;
+const PARTY_COLLIDERS = [];
+
 /* صفوف مقاعد الجمهور (محلية داخل الغرفة) */
 const SEAT_ROWS = [-2.4, -4.15, -5.9, -7.65];
 const SEAT_COLS = [-8.3, -6.7, -5.1, -3.5];
@@ -448,6 +457,174 @@ outsideGroup.add(outerDoor);
     stripR.position.set(W - 0.2, 1.6, z - 0.8);
     tunnel.add(stripL, stripR);
   }
+}
+
+/* ==================== غرفة الحفلة الليلية (خلف باب العرش) ==================== */
+const partyGroup = new THREE.Group();
+partyGroup.position.copy(PARTY_POS);
+partyGroup.visible = false;
+scene.add(partyGroup);
+const discoTiles = [];
+const discoLights = [];
+const discoSpots = [];
+const speakerRings = [];
+const neonMats = [];
+const _discoDir = new THREE.Vector3();
+const _discoDown = new THREE.Vector3(0, -1, 0);
+let discoBall = null;
+{
+  const pWallMat = new THREE.MeshStandardMaterial({ color: 0x1a1030, roughness: 0.9, side: THREE.FrontSide });
+  const pCeilMat = new THREE.MeshStandardMaterial({ color: 0x0d0820, roughness: 0.95, side: THREE.FrontSide });
+  const pFloorMat = new THREE.MeshStandardMaterial({ color: 0x141126, roughness: 0.35, metalness: 0.25 });
+  const pFloor = new THREE.Mesh(new THREE.PlaneGeometry(PARTY_SIZE, PARTY_SIZE), pFloorMat);
+  pFloor.rotation.x = -Math.PI / 2;
+  partyGroup.add(pFloor);
+  const pCeil = new THREE.Mesh(new THREE.PlaneGeometry(PARTY_SIZE, PARTY_SIZE), pCeilMat);
+  pCeil.rotation.x = Math.PI / 2;
+  pCeil.position.y = PARTY_H;
+  partyGroup.add(pCeil);
+  const pWall = (x, z, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(PARTY_SIZE, PARTY_H), pWallMat);
+    m.position.set(x, PARTY_H / 2, z);
+    m.rotation.y = ry;
+    partyGroup.add(m);
+  };
+  pWall(0, -PARTY_HALF_D, 0);
+  pWall(0, PARTY_HALF_D, Math.PI);
+  pWall(-PARTY_HALF_W, 0, Math.PI / 2);
+  pWall(PARTY_HALF_W, 0, -Math.PI / 2);
+
+  /* أشرطة نيون ملونة على الجدران */
+  const neonSides = [
+    [0, -PARTY_HALF_D + 0.07, 0],
+    [0, PARTY_HALF_D - 0.07, Math.PI],
+    [-PARTY_HALF_W + 0.07, 0, Math.PI / 2],
+    [PARTY_HALF_W - 0.07, 0, -Math.PI / 2],
+  ];
+  [0xff2d7a, 0x22d3ee, 0xa3e635, 0xffb020].forEach((c, i) => {
+    const mat = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.4 });
+    neonMats.push({ mat, offset: i * 0.27 });
+    const [x, z, ry] = neonSides[i];
+    for (const y of [3.6, 0.35]) {
+      const strip = gBox(PARTY_SIZE * 0.82, 0.09, 0.06, mat, x, y, z);
+      strip.rotation.y = ry;
+      partyGroup.add(strip);
+    }
+  });
+
+  /* أرضية رقص مضيئة */
+  const tileGeo = new THREE.BoxGeometry(0.92, 0.06, 0.92);
+  for (let ix = -3; ix <= 3; ix++) {
+    for (let iz = -3; iz <= 3; iz++) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x000000, emissiveIntensity: 1, roughness: 0.4 });
+      const tile = new THREE.Mesh(tileGeo, mat);
+      tile.position.set(ix * 1.02, 0.03, iz * 1.02 - 0.5);
+      partyGroup.add(tile);
+      discoTiles.push({ mat, phase: (ix + iz + 6) * 0.7 });
+    }
+  }
+
+  /* كرة الديسكو */
+  discoBall = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 20, 14),
+    new THREE.MeshStandardMaterial({ color: 0xdfe6ff, metalness: 1, roughness: 0.18, emissive: 0x334466, emissiveIntensity: 0.35 })
+  );
+  discoBall.position.set(0, PARTY_H - 0.95, -0.5);
+  partyGroup.add(discoBall);
+  const rod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.03, 0.85, 6),
+    new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.4 })
+  );
+  rod.position.set(0, PARTY_H - 0.38, -0.5);
+  partyGroup.add(rod);
+
+  /* أضواء ملونة ثابتة المواضع تنبض وتتلون */
+  [0xff2d7a, 0x22d3ee, 0xffb020].forEach((c, i) => {
+    const pl = new THREE.PointLight(c, 0, 26, 1.4);
+    pl.position.set([-6, 6, 0][i], PARTY_H - 1.1, [-4, 3, -6][i]);
+    partyGroup.add(pl);
+    discoLights.push({ light: pl, offset: i * 0.33 });
+  });
+
+  /* كشافات دوارة مع مخاريط ضوئية */
+  const spotDefs = [
+    { x: -5, z: -4, c: 0xff2d7a },
+    { x: 5, z: -4, c: 0x22d3ee },
+    { x: -5, z: 4, c: 0xa3e635 },
+    { x: 5, z: 4, c: 0xffb020 },
+  ];
+  const coneLen = PARTY_H - 0.8;
+  spotDefs.forEach((sd, i) => {
+    const spot = new THREE.SpotLight(sd.c, 0, 30, 0.46, 0.65, 1.1);
+    spot.position.set(sd.x, PARTY_H - 0.7, sd.z);
+    const tgt = new THREE.Object3D();
+    tgt.position.set(0, 0, -0.5);
+    partyGroup.add(tgt);
+    spot.target = tgt;
+    partyGroup.add(spot);
+    const coneGeo = new THREE.ConeGeometry(1.7, coneLen, 20, 1, true);
+    coneGeo.translate(0, -coneLen / 2, 0); /* القمة عند المصدر وتمتد للأسفل */
+    const coneMat = new THREE.MeshBasicMaterial({ color: sd.c, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.copy(spot.position);
+    partyGroup.add(cone);
+    discoSpots.push({ spot, cone, coneMat, target: tgt, phase: i * 1.7, radius: 2.6 + (i % 2) * 0.7 });
+  });
+
+  /* سماعات الزوايا */
+  const spkMat = new THREE.MeshStandardMaterial({ color: 0x11131c, roughness: 0.6 });
+  for (const [sx, sz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
+    const spk = new THREE.Group();
+    spk.position.set(sx, 0, sz);
+    spk.rotation.y = Math.atan2(-sx, -sz);
+    spk.add(gBox(1.1, 1.7, 0.9, spkMat, 0, 0.85, 0));
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x222233, emissive: 0xff2d7a, emissiveIntensity: 0.8, roughness: 0.4 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 8, 20), ringMat);
+    ring.position.set(0, 1.15, 0.48);
+    spk.add(ring);
+    speakerRings.push({ mat: ringMat, mesh: ring });
+    const woofer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.3, 0.06, 16),
+      new THREE.MeshStandardMaterial({ color: 0x2a2f45, roughness: 0.5 })
+    );
+    woofer.rotation.x = Math.PI / 2;
+    woofer.position.set(0, 0.55, 0.47);
+    spk.add(woofer);
+    partyGroup.add(spk);
+    PARTY_COLLIDERS.push({ x: sx, z: sz, r: 1.0 });
+  }
+
+  /* طاولات صغيرة حول ساحة الرقص */
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0x2a2140, roughness: 0.4, metalness: 0.3 });
+  const topMat = new THREE.MeshStandardMaterial({ color: 0xf5e9ff, roughness: 0.25 });
+  const bottleMat = new THREE.MeshStandardMaterial({ color: 0x7cfc00, emissive: 0x2a6600, emissiveIntensity: 0.5, roughness: 0.2 });
+  for (const [tx, tz] of [[-6.5, 2], [6.5, 2], [-6.5, -6], [6.5, -6]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.0, 8), tableMat);
+    leg.position.set(tx, 0.5, tz);
+    partyGroup.add(leg);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 18), topMat);
+    top.position.set(tx, 1.03, tz);
+    partyGroup.add(top);
+    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.34, 8), bottleMat);
+    bottle.position.set(tx + 0.15, 1.23, tz);
+    partyGroup.add(bottle);
+    PARTY_COLLIDERS.push({ x: tx, z: tz, r: 0.75 });
+  }
+
+  /* لافتات نيون وباب الدخول/الخروج على الجدار الجنوبي */
+  const neonSign = makeBannerSprite('🪩 PARTY', '#ff5da2', 1.1);
+  neonSign.position.set(0, 4.15, PARTY_HALF_D - 0.3);
+  partyGroup.add(neonSign);
+  const saraSign = makeBannerSprite('SARA 🪩', '#22d3ee', 0.8);
+  saraSign.position.set(0, 3.5, -PARTY_HALF_D + 0.3);
+  partyGroup.add(saraSign);
+  const pFrameMat = new THREE.MeshStandardMaterial({ color: 0x6c53cc, roughness: 0.5 });
+  const pPanelMat = new THREE.MeshStandardMaterial({ color: 0x2a1b44, emissive: 0x180a33, emissiveIntensity: 0.6, roughness: 0.6 });
+  partyGroup.add(gBox(2.2, 2.95, 0.16, pFrameMat, 0, 1.475, -PARTY_HALF_D + 0.09));
+  partyGroup.add(gBox(1.72, 2.6, 0.1, pPanelMat, 0, 1.32, -PARTY_HALF_D + 0.15));
+  const exitSign = makeBannerSprite('🚪 المعرض', '#7a5cff', 0.5);
+  exitSign.position.set(0, 3.3, -PARTY_HALF_D + 0.25);
+  partyGroup.add(exitSign);
 }
 
 /* الغرفة الدافئة المريحة للعين */
@@ -601,6 +778,13 @@ scene.add(roomGroup);
       bulb.position.set(sx, 2.15, dz - 0.09);
       roomGroup.add(bulb);
     }
+    /* لافتة الحفلة فوق الباب الخلفي */
+    const partySign = makeBannerSprite('🪩 الحفلة', '#ff5da2', 0.55);
+    partySign.position.set(0, 3.3, dz - 0.14);
+    roomGroup.add(partySign);
+    const partyGlowMat = new THREE.MeshStandardMaterial({ color: 0xff5da2, emissive: 0xff2d7a, emissiveIntensity: 1.5, roughness: 0.4 });
+    roomGroup.add(gBox(2.0, 0.07, 0.06, partyGlowMat, 0, 2.74, dz - 0.12));
+    roomGroup.add(gBox(2.0, 0.07, 0.06, partyGlowMat, 0, 0.14, dz - 0.12));
   }
 
   const texLoader = new THREE.TextureLoader();
@@ -1616,6 +1800,51 @@ function updateParty(t, dt) {
   }
 }
 
+/* أضواء الحفلة الليلية: تنبض مع الإيقاع وتدور الكشافات */
+function setPartyLights(on) {
+  for (const d of discoLights) d.light.intensity = on ? 26 : 0;
+  for (const s of discoSpots) {
+    s.spot.intensity = on ? 55 : 0;
+    s.cone.visible = on;
+  }
+}
+
+function updateDisco(t, dt) {
+  if (!inParty) return;
+  const beat = Math.pow(Math.max(0, Math.sin(t * 4.4)), 3);
+  for (const tile of discoTiles) {
+    tile.mat.emissive.setHSL((t * 0.08 + tile.phase * 0.05) % 1, 0.9, 0.32 + beat * 0.22);
+    tile.mat.emissiveIntensity = 1.15 + beat * 0.7;
+  }
+  for (const d of discoLights) {
+    d.light.color.setHSL((t * 0.06 + d.offset) % 1, 0.92, 0.6);
+    d.light.intensity = 26 + Math.sin(t * 3 + d.offset * 9) * 6 + beat * 8;
+  }
+  for (const s of discoSpots) {
+    const a = t * 0.9 + s.phase;
+    s.target.position.set(Math.cos(a) * s.radius, 0, Math.sin(a) * s.radius - 0.5);
+    s.spot.intensity = 55 + beat * 35;
+    s.spot.color.setHSL((t * 0.06 + s.phase * 0.11) % 1, 0.9, 0.6);
+    s.coneMat.color.copy(s.spot.color);
+    s.coneMat.opacity = 0.07 + beat * 0.05;
+    _discoDir.copy(s.target.position).sub(s.spot.position);
+    const dist = Math.max(_discoDir.length(), 0.001);
+    _discoDir.normalize();
+    s.cone.quaternion.setFromUnitVectors(_discoDown, _discoDir);
+    s.cone.scale.set(1, dist / (PARTY_H - 0.8), 1);
+  }
+  if (discoBall) {
+    discoBall.rotation.y += dt * 1.2;
+    discoBall.material.emissiveIntensity = 0.3 + beat * 0.3;
+  }
+  for (const n of neonMats) n.mat.emissiveIntensity = 1.3 + Math.sin(t * 2.6 + n.offset * 12) * 0.35 + beat * 0.35;
+  for (const r of speakerRings) {
+    r.mat.emissiveIntensity = 0.7 + beat * 1.6;
+    const sc = 1 + beat * 0.12;
+    r.mesh.scale.set(sc, sc, 1);
+  }
+}
+
 const enterBtn = document.getElementById('enterBtn');
 
 /* موسيقى الحفلة: تبدأ عند الضغط على زر الدخول بمستوى 20% */
@@ -1680,26 +1909,76 @@ if (musicBtn) {
 }
 
 enterBtn.addEventListener('click', () => {
-  if (state.mode !== 'playing' || insideRoom) return;
-  insideRoom = true;
-  sitting = false;
-  seatedSpot = null;
-  sitBtn.classList.remove('show', 'standing');
-  applyRoomLighting(true);
-  startBirthdayMusic();
-  player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 5.7);
-  player.rotation.y = Math.PI;
-  tpYaw = Math.PI;
-  height = 0;
-  vy = 0;
-  player.visible = !firstPerson;
-  showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
-  enterBtn.classList.remove('show');
+  if (state.mode !== 'playing') return;
+  if (!insideRoom) {
+    insideRoom = true;
+    sitting = false;
+    seatedSpot = null;
+    sitBtn.classList.remove('show', 'standing');
+    applyRoomLighting(true);
+    startBirthdayMusic();
+    player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 5.7);
+    player.rotation.y = Math.PI;
+    tpYaw = Math.PI;
+    height = 0;
+    vy = 0;
+    player.visible = !firstPerson;
+    showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
+    enterBtn.classList.remove('show');
+    return;
+  }
+  if (!inParty) {
+    /* من المعرض إلى الحفلة الليلية عبر الباب الخلفي */
+    inParty = true;
+    sitting = false;
+    seatedSpot = null;
+    sitBtn.classList.remove('show', 'standing');
+    if (player.userData.model) applySitPose(player.userData.model, 0);
+    applyRoomLighting(true);
+    ambientLight.intensity = 0.3;
+    hemiLight.intensity = 0.18;
+    dirLight.intensity = 0.25;
+    setPartyLights(true);
+    startBirthdayMusic();
+    vel.set(0, 0, 0);
+    vy = 0;
+    height = 0;
+    onGround = true;
+    jumpQueued = 0;
+    player.position.set(PARTY_POS.x, 0, PARTY_POS.z - PARTY_HALF_D + 1.4);
+    player.rotation.y = 0;
+    tpYaw = 0;
+    tpPitch = Math.max(tpPitch, 0.3);
+    lookPitch = 0;
+    player.visible = !firstPerson;
+    showToast('مرحباً في الحفلة الليلية 🪩');
+    enterBtn.classList.remove('show');
+  } else {
+    /* الرجوع من الحفلة إلى المعرض */
+    inParty = false;
+    setPartyLights(false);
+    applyRoomLighting(true);
+    sitting = false;
+    seatedSpot = null;
+    sitBtn.classList.remove('show', 'standing');
+    if (player.userData.model) applySitPose(player.userData.model, 0);
+    vel.set(0, 0, 0);
+    vy = 0;
+    height = 0;
+    onGround = true;
+    jumpQueued = 0;
+    player.position.set(ROOM_POS.x, 0, ROOM_POS.z + ROOM_HALF_D - 1.0);
+    player.rotation.y = Math.PI;
+    tpYaw = Math.PI;
+    player.visible = !firstPerson;
+    showToast('رجعنا للمعرض 🖼️');
+    enterBtn.classList.remove('show');
+  }
 });
 
 /* ==================== الجلوس على الكراسي ==================== */
 function nearestSeat() {
-  if (!insideRoom) return null;
+  if (!insideRoom || inParty) return null;
   const px = player.position.x - ROOM_POS.x;
   const pz = player.position.z - ROOM_POS.z;
   let best = null;
@@ -1766,7 +2045,7 @@ function standUp() {
 }
 
 sitBtn.addEventListener('click', () => {
-  if (state.mode !== 'playing' || !insideRoom) return;
+  if (state.mode !== 'playing' || !insideRoom || inParty) return;
   if (sitting) standUp();
   else sitOn(nearestSeat());
 });

@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 6,
-  "latestVersionName": "1.0.5",
-  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.7-fixed/sara-android-native-fixed-v7.apk",
-  "apkSizeBytes": 27860045,
-  "sha256": "114626A8AF4B06B332D2C77D65B3BDF02DEC6B8B5A05319F8FD8971C9B4C1A10",
-  "releaseNotes": "كاجومي المجهز الآن بحركات حقيقية Idle/Walk/Jog (أُعيد توجيهها من موقع 3DValley على هيكل المجسم). + كل الإصلاحات السابقة وشريط فحص التحديثات.",
+  "latestVersionCode": 7,
+  "latestVersionName": "1.0.6",
+  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.8-fixed/sara-android-native-fixed-v8.apk",
+  "apkSizeBytes": 27864141,
+  "sha256": "4397CEB4B768CAEE2E821D5B8B8163787DE300EE00714D1D6DDA908EADB7660F",
+  "releaseNotes": "غرفة حفلة ليلية جديدة خلف باب العرش: أضواء ديسكو نابضة وأرضية رقص مضيئة وسماعات. قرّب من الباب الخلفي واضغط زر الدخول. + كل الإصلاحات السابقة.",
   "forceUpdate": false,
   "minSupportedVersionCode": 1,
   "publishedAt": "2026-12-10"
