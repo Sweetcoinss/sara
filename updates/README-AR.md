@@ -13,7 +13,8 @@
 | الملف | الوظيفة |
 |---|---|
 | `updates/update.json` | مانيفيست التحديث الذي يقرأه التطبيق (منشور تلقائيًا عبر GitHub Pages) |
-| `updates/android/UpdateManager.kt` | كود فحص/تنزيل/تثبيت التحديث داخل التطبيق — انسخه لمشروع الأندرويد |
+| `updates/android/UpdateManager.kt` | نسخة Kotlin من كود المُحدِّث — لمشروع الأندرويد الأصلي |
+| `updates/android/java/.../updates/UpdateManager.java` + `SaraFileProvider.java` | **الكود المدمج فعليًا** في `sara-android-native-fixed-v3.apk` (إصدار `v1.0.3-fixed`): عند كل فتح يفحص `update.json` وينبّه عند وجود تحديث أحدث |
 | `updates/android/AndroidManifest.snippet.xml` | إضافات المانيفست اللازمة (إذن التثبيت + FileProvider) |
 | `updates/android/file_paths.xml` | يُنسخ إلى `res/xml/file_paths.xml` |
 | `updates/WHITE_SCREEN_FIX.md` | إصلاح الشاشة البيضاء في كود الأندرويد الأصلي |
