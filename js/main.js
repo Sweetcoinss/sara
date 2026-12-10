@@ -496,6 +496,71 @@ scene.add(roomGroup);
   wall(-ROOM_HALF_W, 0, Math.PI / 2);
   wall(ROOM_HALF_W, 0, -Math.PI / 2);
 
+  /* زخرفة معمارية للجدران وزوايا الغرفة وباب الخروج */
+  const baseboardMat = new THREE.MeshStandardMaterial({ color: 0xf7e6ee, roughness: 0.7 });
+  const dadoMat = new THREE.MeshStandardMaterial({ color: 0xffeaf2, roughness: 0.85 });
+  const wallGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xd8b45a,
+    metalness: 0.55,
+    roughness: 0.32,
+    emissive: 0x241a00,
+    emissiveIntensity: 0.35,
+  });
+  const addWallTrim = (len, x, z, ry) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    g.add(gBox(len, 0.92, 0.03, dadoMat, 0, 0.46, 0.015));
+    g.add(gBox(len, 0.14, 0.05, baseboardMat, 0, 0.07, 0.025));
+    g.add(gBox(len, 0.05, 0.055, wallGoldMat, 0, 0.94, 0.025));
+    roomGroup.add(g);
+  };
+  addWallTrim(ROOM_SIZE, 0, -ROOM_HALF_D, 0);
+  addWallTrim(ROOM_SIZE, -ROOM_HALF_W, 0, Math.PI / 2);
+  addWallTrim(ROOM_SIZE, ROOM_HALF_W, 0, -Math.PI / 2);
+  /* الجدار الأمامي على جانبي الباب */
+  addWallTrim(ROOM_HALF_W - 1.15, -(ROOM_HALF_W + 1.15) / 2, ROOM_HALF_D, Math.PI);
+  addWallTrim(ROOM_HALF_W - 1.15, (ROOM_HALF_W + 1.15) / 2, ROOM_HALF_D, Math.PI);
+
+  /* أعمدة الزوايا الذهبية */
+  const pillarGeo = new THREE.CylinderGeometry(0.18, 0.21, ROOM_H - 0.12, 12);
+  const pillarCapGeo = new THREE.CylinderGeometry(0.27, 0.23, 0.18, 12);
+  const pillarBaseGeo = new THREE.CylinderGeometry(0.24, 0.29, 0.22, 12);
+  const cornerMat = new THREE.MeshStandardMaterial({ color: 0xfff7fa, roughness: 0.65 });
+  for (const cx of [-ROOM_HALF_W + 0.18, ROOM_HALF_W - 0.18]) {
+    for (const cz of [-ROOM_HALF_D + 0.18, ROOM_HALF_D - 0.18]) {
+      const p = new THREE.Mesh(pillarGeo, cornerMat);
+      p.position.set(cx, (ROOM_H - 0.12) / 2, cz);
+      const base = new THREE.Mesh(pillarBaseGeo, wallGoldMat);
+      base.position.set(cx, 0.11, cz);
+      const cap = new THREE.Mesh(pillarCapGeo, wallGoldMat);
+      cap.position.set(cx, ROOM_H - 0.16, cz);
+      roomGroup.add(p, base, cap);
+    }
+  }
+
+  /* بوابة الدخول داخل الغرفة مع مصابيح جانبية */
+  {
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x7a5cff, roughness: 0.45 });
+    const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x2a1b44, roughness: 0.55 });
+    const sconceGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfff2c6,
+      emissive: 0xffd27a,
+      emissiveIntensity: 1.35,
+      roughness: 0.25,
+    });
+    const dz = ROOM_HALF_D - 0.08;
+    roomGroup.add(gBox(2.2, 2.95, 0.16, doorFrameMat, 0, 1.475, dz));
+    roomGroup.add(gBox(1.72, 2.6, 0.1, doorPanelMat, 0, 1.32, dz - 0.06));
+    roomGroup.add(gBox(0.06, 2.55, 0.12, wallGoldMat, 0, 1.32, dz - 0.07));
+    for (const sx of [-1.45, 1.45]) {
+      roomGroup.add(gBox(0.12, 0.28, 0.1, wallGoldMat, sx, 1.95, dz - 0.04));
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), sconceGlowMat);
+      bulb.position.set(sx, 2.15, dz - 0.09);
+      roomGroup.add(bulb);
+    }
+  }
+
   const texLoader = new THREE.TextureLoader();
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.55 });
 
@@ -586,12 +651,14 @@ const partyStars = [];
 const partyHangingStars = [];
 {
   const balloonColors = [0xff6ec0, 0xffd740, 0x7ee8ff, 0xb388ff, 0x69f0ae];
-  const stringMat = new THREE.MeshBasicMaterial({ color: 0x9999aa });
 
-  /* البانر */
-  const banner = makeTextSprite('🎉 عيد ميلاد سعيد 🎂', '#ff6ec0', 0.62);
-  banner.position.set(0, ROOM_H - 0.7, -ROOM_HALF_D + 0.25);
+  /* البانر الرئيسي وبانر الترحيب */
+  const banner = makeBannerSprite('🎉 عيد ميلاد سعيد يا سارة 🎂', '#ff6ec0', 1.0);
+  banner.position.set(0, ROOM_H - 0.72, -ROOM_HALF_D + 0.28);
   roomGroup.add(banner);
+  const frontBanner = makeBannerSprite('🎂 أهلاً بكم في الحفلة ✨', '#ffd740', 0.85);
+  frontBanner.position.set(0, 3.65, ROOM_HALF_D - 0.32);
+  roomGroup.add(frontBanner);
 
   /* ==================== سقف النجوم الأنيق ==================== */
   {
@@ -783,39 +850,79 @@ const partyHangingStars = [];
     }
   }
 
-  /* البالونات: حول الكعكة وعلى الجدران */
-  const balloonSpots = [];
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 2; k++) {
-      balloonSpots.push([side * (1.15 + k * 0.4), 1.9 + k * 0.55, 2 - k * 0.3]);
+  /* ==================== ثريا ذهبية وأحبال أضواء الزينة ==================== */
+  {
+    const chandGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xe6c15e,
+      metalness: 0.65,
+      roughness: 0.26,
+      emissive: 0x2d1f00,
+      emissiveIntensity: 0.4,
+    });
+    const chandBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff6d6,
+      emissive: 0xffd57a,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+    });
+    const chand = new THREE.Group();
+    chand.position.set(0, ROOM_H, 1.9);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), chandGoldMat);
+    stem.position.y = -0.55;
+    chand.add(stem);
+    for (const [rad, dropY, count] of [[0.92, -1.08, 10], [0.5, -1.32, 6]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.028, 8, 32), chandGoldMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = dropY;
+      chand.add(ring);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const bx = Math.cos(a) * rad;
+        const bz = Math.sin(a) * rad;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), chandBulbMat);
+        bulb.position.set(bx, dropY + 0.06, bz);
+        const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), chandBulbMat);
+        drop.position.set(bx, dropY - 0.1, bz);
+        chand.add(bulb, drop);
+      }
     }
-  }
-  for (let i = 0; i < 6; i++) {
-    balloonSpots.push([-ROOM_HALF_W + 2.5 + (i / 5) * (ROOM_SIZE - 5), 4.15 + (i % 2) * 0.15, -ROOM_HALF_D + 0.45]);
-  }
-  for (let i = 0; i < 3; i++) {
-    balloonSpots.push([-ROOM_HALF_W + 0.45, 3.9 + i * 0.35, -ROOM_HALF_D + 3 + i * ((ROOM_SIZE - 6) / 2)]);
-    balloonSpots.push([ROOM_HALF_W - 0.45, 3.9 + i * 0.35, -ROOM_HALF_D + 3 + i * ((ROOM_SIZE - 6) / 2)]);
-  }
-  const balloonMats = balloonColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1 }));
-  const balloonGeo = new THREE.SphereGeometry(0.24, 12, 12);
-  const balloonStringGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.9, 4);
-  balloonSpots.forEach(([x, y, z], i) => {
-    const g = new THREE.Group();
-    const b = new THREE.Mesh(balloonGeo, balloonMats[i % balloonMats.length]);
-    b.scale.y = 1.25;
-    g.add(b);
-    const string = new THREE.Mesh(balloonStringGeo, stringMat);
-    string.position.y = -0.75;
-    g.add(string);
-    g.position.set(x, y, z);
-    g.userData.baseY = y;
-    g.userData.phase = Math.random() * 6;
-    roomGroup.add(g);
-    partyBalloons.push(g);
-  });
+    roomGroup.add(chand);
 
-  /* الطاولة والكيكة (مجسمات 3D) */
+    /* أضواء زينة متدلية على الجدران الأربعة (InstancedMesh) */
+    const fairyPoints = [];
+    const span = ROOM_SIZE - 1.2;
+    const perWall = 18;
+    const addFairyWall = (fn) => {
+      for (let i = 0; i <= perWall; i++) {
+        const p = i / perWall;
+        const sag = Math.sin((p * 3 % 1) * Math.PI) * 0.36;
+        fairyPoints.push(fn((p - 0.5) * span, ROOM_H - 0.32 - sag, i));
+      }
+    };
+    addFairyWall((u, y, i) => ({ x: u, y, z: -ROOM_HALF_D + 0.18, c: i }));
+    addFairyWall((u, y, i) => ({ x: u, y, z: ROOM_HALF_D - 0.18, c: i + 1 }));
+    addFairyWall((u, y, i) => ({ x: -ROOM_HALF_W + 0.18, y, z: u, c: i + 2 }));
+    addFairyWall((u, y, i) => ({ x: ROOM_HALF_W - 0.18, y, z: u, c: i + 3 }));
+
+    const fairyGeo = new THREE.SphereGeometry(0.052, 8, 8);
+    const fairyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const fairyInst = new THREE.InstancedMesh(fairyGeo, fairyMat, fairyPoints.length);
+    const fairyDummy = new THREE.Object3D();
+    const fairyPalette = [0xffe799, 0xff9ad5, 0x99eeff, 0xfff5d6];
+    const fairyCol = new THREE.Color();
+    fairyPoints.forEach((pt, idx) => {
+      fairyDummy.position.set(pt.x, pt.y, pt.z);
+      fairyDummy.updateMatrix();
+      fairyInst.setMatrixAt(idx, fairyDummy.matrix);
+      fairyCol.setHex(fairyPalette[pt.c % fairyPalette.length]);
+      fairyInst.setColorAt(idx, fairyCol);
+    });
+    fairyInst.instanceMatrix.needsUpdate = true;
+    if (fairyInst.instanceColor) fairyInst.instanceColor.needsUpdate = true;
+    roomGroup.add(fairyInst);
+  }
+
+  /* ==================== الطاولة والكيكة والبالونات (مجسمات 3D) ==================== */
   {
     const propLoader = new GLTFLoader();
     propLoader.setMeshoptDecoder(MeshoptDecoder);
@@ -835,6 +942,101 @@ const partyHangingStars = [];
         }
       });
     };
+
+    /* مجسم البالونات من ملف 3D بدلاً من البالونات البرمجية */
+    propLoader.load('assets/models/balloons.glb?v=20261210g', (gltf) => {
+      const template = gltf.scene;
+      prepareProp(template);
+      template.traverse((o) => {
+        if (o.isMesh && o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            m.roughness = 0.34;
+            m.metalness = 0.08;
+            m.envMapIntensity = 1.15;
+          }
+        }
+      });
+
+      const rawBox = new THREE.Box3().setFromObject(template);
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      const normScale = 1.0 / Math.max(rawSize.y, 0.001);
+      template.scale.setScalar(normScale);
+      rawBox.setFromObject(template);
+      const rawCenter = rawBox.getCenter(new THREE.Vector3());
+      template.position.set(-rawCenter.x, -rawBox.min.y, -rawCenter.z);
+
+      const unitTemplate = new THREE.Group();
+      unitTemplate.add(template);
+
+      const weightMat = new THREE.MeshStandardMaterial({
+        color: 0xe6c15e,
+        metalness: 0.6,
+        roughness: 0.3,
+      });
+      const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xf7d888 });
+      const weightGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.14, 12);
+
+      /* مواقع البالونات: باقات أرضية فخمة + باقات علوية على الجدران والزوايا */
+      const balloonSpots = [
+        /* حول طاولة الكيكة وعرش سارة */
+        { x: -2.15, y: 0.35, z: 2.0, h: 1.75, grounded: true, ry: 0.4 },
+        { x: 2.15, y: 0.35, z: 2.0, h: 1.75, grounded: true, ry: -0.4 },
+        { x: -2.55, y: 0.4, z: 4.15, h: 1.65, grounded: true, ry: 0.8 },
+        { x: 2.55, y: 0.4, z: 4.15, h: 1.65, grounded: true, ry: -0.8 },
+        /* مدخل الممر الترحيبي */
+        { x: -2.35, y: 0.38, z: 8.2, h: 1.7, grounded: true, ry: 0.3 },
+        { x: 2.35, y: 0.38, z: 8.2, h: 1.7, grounded: true, ry: -0.3 },
+        /* زوايا الغرفة الأربع */
+        { x: -9.3, y: 0.45, z: -9.3, h: 1.95, grounded: true, ry: 0.7 },
+        { x: 9.3, y: 0.45, z: -9.3, h: 1.95, grounded: true, ry: -0.7 },
+        { x: -9.3, y: 0.45, z: 9.3, h: 1.95, grounded: true, ry: 2.3 },
+        { x: 9.3, y: 0.45, z: 9.3, h: 1.95, grounded: true, ry: -2.3 },
+        /* باقات طائرة على الجدار الخلفي والجانبين */
+        { x: -6.4, y: 3.1, z: -10.1, h: 1.35, grounded: false, ry: 0.2 },
+        { x: -3.2, y: 3.3, z: -10.1, h: 1.3, grounded: false, ry: -0.3 },
+        { x: 3.2, y: 3.3, z: -10.1, h: 1.3, grounded: false, ry: 0.3 },
+        { x: 6.4, y: 3.1, z: -10.1, h: 1.35, grounded: false, ry: -0.2 },
+        { x: -10.1, y: 3.15, z: -4.2, h: 1.3, grounded: false, ry: 1.4 },
+        { x: -10.1, y: 3.15, z: 4.2, h: 1.3, grounded: false, ry: 1.7 },
+        { x: 10.1, y: 3.15, z: -4.2, h: 1.3, grounded: false, ry: -1.4 },
+        { x: 10.1, y: 3.15, z: 4.2, h: 1.3, grounded: false, ry: -1.7 },
+      ];
+
+      balloonSpots.forEach((spot, i) => {
+        const g = new THREE.Group();
+        const cluster = unitTemplate.clone();
+        cluster.scale.setScalar(spot.h);
+        cluster.rotation.y = spot.ry;
+        g.add(cluster);
+
+        if (spot.grounded) {
+          const ribbon = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.008, 0.008, spot.y + 0.15, 5),
+            ribbonMat
+          );
+          ribbon.position.y = -spot.y / 2;
+          g.add(ribbon);
+
+          const weight = new THREE.Mesh(weightGeo, weightMat);
+          weight.position.set(spot.x, 0.07, spot.z);
+          roomGroup.add(weight);
+        } else {
+          const hangStr = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.007, 0.007, 0.75, 5),
+            ribbonMat
+          );
+          hangStr.position.y = -0.36;
+          g.add(hangStr);
+        }
+
+        g.position.set(spot.x, spot.y, spot.z);
+        g.userData.baseY = spot.y;
+        g.userData.phase = i * 0.7 + Math.random() * 1.5;
+        roomGroup.add(g);
+        partyBalloons.push(g);
+      });
+    });
 
     let tableTopY = 0.7;
     let cakeObj = null;
@@ -876,35 +1078,110 @@ const partyHangingStars = [];
     });
   }
 
-  /* أعلام معلقة (bunting) على الجدار الأمامي */
+  /* أعلام معلقة (bunting) على الجدران الأربعة */
   const flagGeo = new THREE.ConeGeometry(0.13, 0.26, 4);
-  const flagMats = balloonColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+  const flagMats = balloonColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
   const flagSpan = ROOM_SIZE - 4;
-  for (let i = 0; i <= 16; i++) {
-    const p = i / 16;
-    const flag = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]);
-    flag.rotation.x = Math.PI;
-    flag.position.set(-flagSpan / 2 + p * flagSpan, ROOM_H - 1.0 - Math.sin(p * Math.PI) * 0.35, ROOM_HALF_D - 0.15);
-    roomGroup.add(flag);
-  }
-  const ropeGeo = new THREE.BufferGeometry().setFromPoints(
-    Array.from({ length: 25 }, (_, i) => {
-      const p = i / 24;
-      return new THREE.Vector3(-flagSpan / 2 + p * flagSpan, ROOM_H - 0.95 - Math.sin(p * Math.PI) * 0.35, ROOM_HALF_D - 0.14);
-    })
-  );
-  roomGroup.add(new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: 0x9999aa })));
+  const ropeMat = new THREE.LineBasicMaterial({ color: 0xd8b45a });
+  const addBunting = (getPos, count = 16) => {
+    const pts = [];
+    for (let i = 0; i <= count; i++) {
+      const p = i / count;
+      const pos = getPos(p);
+      const flag = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]);
+      flag.rotation.x = Math.PI;
+      flag.position.copy(pos);
+      roomGroup.add(flag);
+      pts.push(new THREE.Vector3(pos.x, pos.y + 0.08, pos.z));
+    }
+    roomGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ropeMat));
+  };
+  addBunting((p) => new THREE.Vector3(-flagSpan / 2 + p * flagSpan, ROOM_H - 0.98 - Math.sin(p * Math.PI) * 0.35, ROOM_HALF_D - 0.16));
+  addBunting((p) => new THREE.Vector3(-flagSpan / 2 + p * flagSpan, ROOM_H - 0.98 - Math.sin(p * Math.PI) * 0.35, -ROOM_HALF_D + 0.16));
+  addBunting((p) => new THREE.Vector3(-ROOM_HALF_W + 0.16, ROOM_H - 0.98 - Math.sin(p * Math.PI) * 0.35, -flagSpan / 2 + p * flagSpan));
+  addBunting((p) => new THREE.Vector3(ROOM_HALF_W - 0.16, ROOM_H - 0.98 - Math.sin(p * Math.PI) * 0.35, -flagSpan / 2 + p * flagSpan));
 
-  /* هدايا تحت الطاولة */
-  const giftColors = [0xff6ec0, 0x7ee8ff, 0xffd740];
-  giftColors.forEach((gc, i) => {
-    const size = 0.28 + i * 0.08;
-    const gx = -1.1 + i * 1.1;
-    roomGroup.add(gBox(size, size, size, new THREE.MeshStandardMaterial({ color: gc, roughness: 0.5 }), gx, size / 2, 2.75));
-    const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-    roomGroup.add(gBox(size + 0.02, 0.05, 0.05, ribbonMat, gx, size / 2, 2.75));
-    roomGroup.add(gBox(0.05, size + 0.02, 0.05, ribbonMat, gx, size / 2, 2.75));
-  });
+  /* سجادة منصة الكيكة والعرش */
+  {
+    const stageRug = new THREE.Mesh(
+      new THREE.CircleGeometry(2.9, 48),
+      new THREE.MeshStandardMaterial({ color: 0xffe8f1, roughness: 0.92 })
+    );
+    stageRug.rotation.x = -Math.PI / 2;
+    stageRug.position.set(0, 0.014, 2.75);
+    const stageRim = new THREE.Mesh(
+      new THREE.RingGeometry(2.82, 2.94, 48),
+      new THREE.MeshStandardMaterial({ color: 0xd8b45a, metalness: 0.5, roughness: 0.35 })
+    );
+    stageRim.rotation.x = -Math.PI / 2;
+    stageRim.position.set(0, 0.016, 2.75);
+    roomGroup.add(stageRug, stageRim);
+  }
+
+  /* أعمدة فوانيس وزهور مضيئة على جانبي الممر */
+  {
+    const pedMat = new THREE.MeshStandardMaterial({ color: 0xfff8f2, roughness: 0.6 });
+    const pedGoldMat = new THREE.MeshStandardMaterial({ color: 0xe0bc63, metalness: 0.6, roughness: 0.3 });
+    const orbMat = new THREE.MeshStandardMaterial({
+      color: 0xffeef6,
+      emissive: 0xffb3d9,
+      emissiveIntensity: 0.95,
+      roughness: 0.25,
+    });
+    const pedBaseGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.1, 12);
+    const pedColGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.78, 12);
+    const pedTopGeo = new THREE.CylinderGeometry(0.2, 0.14, 0.08, 12);
+    const pedOrbGeo = new THREE.SphereGeometry(0.15, 12, 12);
+    for (const pz of [-1.4, -4.8, -8.2]) {
+      for (const px of [-2.05, 2.05]) {
+        const ped = new THREE.Group();
+        ped.position.set(px, 0, pz);
+        const b = new THREE.Mesh(pedBaseGeo, pedGoldMat);
+        b.position.y = 0.05;
+        const c = new THREE.Mesh(pedColGeo, pedMat);
+        c.position.y = 0.49;
+        const t = new THREE.Mesh(pedTopGeo, pedGoldMat);
+        t.position.y = 0.92;
+        const o = new THREE.Mesh(pedOrbGeo, orbMat);
+        o.position.y = 1.1;
+        ped.add(b, c, t, o);
+        roomGroup.add(ped);
+      }
+    }
+  }
+
+  /* هدايا فخمة بأشرطة وفيونكات حول المنصة */
+  {
+    const giftSpecs = [
+      { x: -1.55, z: 1.55, size: 0.36, color: 0xff6ec0, ribbon: 0xffe484, rot: 0.25 },
+      { x: -1.85, z: 2.65, size: 0.44, color: 0x7ee8ff, ribbon: 0xffffff, rot: -0.18 },
+      { x: -1.52, z: 3.15, size: 0.28, color: 0xb388ff, ribbon: 0xffd740, rot: 0.4 },
+      { x: 1.55, z: 1.55, size: 0.38, color: 0xffd740, ribbon: 0xff6ec0, rot: -0.3 },
+      { x: 1.85, z: 2.65, size: 0.42, color: 0xff8ab8, ribbon: 0xfff5cc, rot: 0.2 },
+      { x: 1.55, z: 3.18, size: 0.3, color: 0x69f0ae, ribbon: 0xffffff, rot: -0.35 },
+    ];
+    const bowGeo = new THREE.TorusGeometry(0.055, 0.016, 6, 12);
+    for (const gs of giftSpecs) {
+      const boxMat = new THREE.MeshStandardMaterial({ color: gs.color, roughness: 0.45 });
+      const ribMat = new THREE.MeshStandardMaterial({ color: gs.ribbon, roughness: 0.3, metalness: 0.2 });
+      const gift = new THREE.Group();
+      gift.position.set(gs.x, 0, gs.z);
+      gift.rotation.y = gs.rot;
+      const s = gs.size;
+      gift.add(gBox(s, s * 0.85, s, boxMat, 0, s * 0.425, 0));
+      gift.add(gBox(s + 0.04, s * 0.16, s + 0.04, boxMat, 0, s * 0.88, 0));
+      gift.add(gBox(s + 0.05, s * 0.96, 0.055, ribMat, 0, s * 0.48, 0));
+      gift.add(gBox(0.055, s * 0.96, s + 0.05, ribMat, 0, s * 0.48, 0));
+      for (const ba of [-0.6, 0.6]) {
+        const bow = new THREE.Mesh(bowGeo, ribMat);
+        bow.position.set(Math.sin(ba) * 0.04, s * 0.99, 0);
+        bow.rotation.y = ba;
+        bow.rotation.x = 0.45;
+        gift.add(bow);
+      }
+      roomGroup.add(gift);
+    }
+  }
 
   /* ==================== مقاعد الجمهور الأنيقة ==================== */
   {
@@ -1125,10 +1402,10 @@ const partyHangingStars = [];
   /* قصاصات ملوّنة متطايرة (InstancedMesh لتقليل السحوبات) */
   const confettiGeo = new THREE.PlaneGeometry(0.06, 0.09);
   const confettiMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  const confettiMesh = new THREE.InstancedMesh(confettiGeo, confettiMat, 26);
+  const confettiMesh = new THREE.InstancedMesh(confettiGeo, confettiMat, 64);
   const confettiDummy = new THREE.Object3D();
   const confettiColor = new THREE.Color();
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 64; i++) {
     const x = (Math.random() - 0.5) * ROOM_SIZE;
     const y = Math.random() * (ROOM_H - 0.5);
     const z = (Math.random() - 0.5) * ROOM_SIZE;
@@ -1342,6 +1619,26 @@ sitBtn.addEventListener('click', () => {
 });
 
 /* ==================== نصوص طائرة ==================== */
+function makeBannerSprite(text, color = '#ff6ec0', size = 1.0) {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 160;
+  const ctx = c.getContext('2d');
+  ctx.font = '900 54px "Cairo", "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = color;
+  ctx.fillText(text, 384, 80, 720);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.95, depthWrite: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(4.8 * size, 1.0 * size, 1);
+  return sp;
+}
+
 function makeTextSprite(text, color = '#9ae6ff', size = 0.9) {
   const c = document.createElement('canvas');
   c.width = 256;
