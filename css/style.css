@@ -58,12 +58,10 @@ body {
   font-size: clamp(16px, 4vw, 22px);
   font-weight: 900;
   color: #9ae6ff;
-  background: rgba(20, 10, 45, 0.6);
+  background: rgba(20, 10, 45, 0.8);
   border: 1px solid rgba(120, 200, 255, 0.35);
   padding: 5px 16px;
   border-radius: 999px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   white-space: nowrap;
 }
 
@@ -147,10 +145,8 @@ body {
   width: 124px;
   height: 124px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(90, 60, 180, 0.25), rgba(40, 25, 90, 0.45));
+  background: radial-gradient(circle, rgba(90, 60, 180, 0.32), rgba(40, 25, 90, 0.62));
   border: 2px solid rgba(150, 110, 255, 0.4);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   z-index: 15;
   touch-action: none;
   pointer-events: none;
@@ -247,27 +243,31 @@ body {
 
 #viewBtn {
   position: fixed;
-  bottom: calc(216px + env(safe-area-inset-bottom));
-  right: calc(32px + env(safe-area-inset-right));
-  width: 56px;
-  height: 56px;
+  top: calc(76px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  font-size: 24px;
+  font-size: 21px;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 15;
-  background: radial-gradient(circle at 35% 30%, rgba(200, 220, 255, 0.95), rgba(80, 90, 140, 0.95));
-  box-shadow: 0 4px 16px rgba(120, 140, 200, 0.4);
-  border: 2px solid rgba(255, 255, 255, 0.4);
+  z-index: 16;
+  background: rgba(20, 28, 55, 0.82);
+  color: #e6f7ff;
+  box-shadow: 0 4px 16px rgba(80, 120, 220, 0.35);
+  border: 1px solid rgba(140, 180, 255, 0.45);
   padding: 0;
-  touch-action: none;
+  min-height: auto;
+  touch-action: manipulation;
   font-family: inherit;
 }
 
 #viewBtn.active {
+  background: radial-gradient(circle at 35% 30%, rgba(126, 232, 255, 0.92), rgba(90, 60, 220, 0.92));
+  color: #12052e;
   border-color: #fff;
-  box-shadow: 0 0 18px rgba(150, 180, 255, 0.9);
+  box-shadow: 0 0 18px rgba(126, 232, 255, 0.75);
 }
 
 #enterBtn {
@@ -422,10 +422,8 @@ body {
   z-index: 25;
   padding: 8px;
   border-radius: 16px;
-  background: rgba(10, 25, 40, 0.92);
+  background: rgba(10, 25, 40, 0.95);
   border: 1px solid rgba(120, 200, 255, 0.35);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 #chatBar.hidden {
@@ -565,8 +563,6 @@ body {
   transition: opacity 0.3s, transform 0.3s;
   pointer-events: none;
   z-index: 30;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   white-space: nowrap;
   max-width: 92vw;
   overflow: hidden;

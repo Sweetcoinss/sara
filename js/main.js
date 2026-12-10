@@ -35,6 +35,7 @@ const serverListEl = document.getElementById('serverList');
 const soloBtn = document.getElementById('soloBtn');
 const backBtn = document.getElementById('backBtn');
 const auraBtn = document.getElementById('auraBtn');
+const viewBtn = document.getElementById('viewBtn');
 const toast = document.getElementById('toast');
 const birthdayMusic = document.getElementById('birthdayMusic');
 const musicBtn = document.getElementById('musicBtn');
@@ -65,12 +66,26 @@ const loadingBar = document.getElementById('loadingBar');
 const loadingText = document.getElementById('loadingText');
 let ASSET_TOTAL = 1; /* مجسم الشخصية الأساسية فقط — الباقي يُحمّل في الخلفية */
 let assetsDone = 0;
+function precompileScene() {
+  try {
+    const prevRoom = roomGroup.visible;
+    const prevPreviews = previews.visible;
+    roomGroup.visible = true;
+    roomAccentLight.intensity = 38;
+    renderer.compile(scene, camera);
+    roomGroup.visible = prevRoom;
+    roomAccentLight.intensity = insideRoom ? 38 : 0;
+    previews.visible = prevPreviews;
+  } catch {}
+}
+
 function assetDone() {
   assetsDone++;
   const pct = Math.min(100, Math.round((assetsDone / ASSET_TOTAL) * 100));
   loadingBar.style.width = pct + '%';
   loadingText.textContent = `جاري تجهيز الحفلة… ${pct}%`;
   if (assetsDone >= ASSET_TOTAL) {
+    precompileScene();
     setTimeout(() => {
       loadingOverlay.classList.add('hidden');
       document.getElementById('overlay').classList.remove('hidden');
@@ -98,7 +113,7 @@ const renderer = new THREE.WebGLRenderer({
   antialias: !window.matchMedia('(pointer: coarse)').matches,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches ? 1.15 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -113,17 +128,15 @@ const camOffset = new THREE.Vector3(0, 7.5, 11);
 const menuCamOffset = new THREE.Vector3(0, 5, 7);
 camera.position.set(0, 8, 12);
 
-scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 0.45));
-const dirLight = new THREE.DirectionalLight(0xfff1e0, 1.7);
+scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x9b8ec4, 0.55));
+const dirLight = new THREE.DirectionalLight(0xfff1e0, 1.55);
 dirLight.position.set(6, 14, 8);
 scene.add(dirLight);
-const purpleLight = new THREE.PointLight(0xffa8d5, 12, 40);
-purpleLight.position.set(-8, 5, -6);
-scene.add(purpleLight);
-const cyanLight = new THREE.PointLight(0xa8ecff, 10, 40);
-cyanLight.position.set(9, 4, 7);
-scene.add(cyanLight);
+/* مصدر ضوء واحد دائم لتفادي إعادة ترجمة الشيدر عند دخول الغرفة */
+const roomAccentLight = new THREE.PointLight(0xfff6e8, 0, 26);
+roomAccentLight.position.set(60, 3.9, 60);
+scene.add(roomAccentLight);
 
 /* ==================== الأرضية ==================== */
 function groundTexture() {
@@ -340,7 +353,14 @@ scene.add(outerDoor);
   const tunnel = new THREE.Group();
   scene.add(tunnel);
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a2f42, roughness: 0.85, metalness: 0.25, side: THREE.FrontSide });
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x26445e,
+    emissive: 0x0a1c2e,
+    emissiveIntensity: 0.45,
+    roughness: 0.85,
+    metalness: 0.25,
+    side: THREE.FrontSide,
+  });
   const ribMat = new THREE.MeshStandardMaterial({ color: 0x2a4a63, roughness: 0.6, metalness: 0.5 });
   const stripMat = new THREE.MeshStandardMaterial({ color: 0x4de3ff, emissive: 0x4de3ff, emissiveIntensity: 1.2, roughness: 0.4 });
 
@@ -378,24 +398,19 @@ scene.add(outerDoor);
   endWall(1.75, H, 1.875, H / 2);
   endWall(2.0, H - 2.8, 0, 2.8 + (H - 2.8) / 2);
 
+  const ribGeo = new THREE.BoxGeometry(W * 2 + 0.4, 0.18, 0.18);
+  const stripGeo = new THREE.BoxGeometry(0.06, 0.08, 1.2);
   /* الأضلاع وأشرطة الإضاءة */
   for (let z = zBack - 1; z > zFront + 0.5; z -= 2.2) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(W * 2 + 0.4, 0.18, 0.18), ribMat);
+    const rib = new THREE.Mesh(ribGeo, ribMat);
     rib.position.set(0, H - 0.12, z);
     tunnel.add(rib);
-    const stripL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 1.2), stripMat);
+    const stripL = new THREE.Mesh(stripGeo, stripMat);
     stripL.position.set(-W + 0.2, 1.6, z - 0.8);
-    const stripR = stripL.clone();
-    stripR.position.x = W - 0.2;
+    const stripR = new THREE.Mesh(stripGeo, stripMat);
+    stripR.position.set(W - 0.2, 1.6, z - 0.8);
     tunnel.add(stripL, stripR);
   }
-
-  /* إضاءة النفق (اثنان فقط للأداء) */
-  const tl1 = new THREE.PointLight(0x7ee8ff, 7, 10);
-  tl1.position.set(0, H - 0.6, 7);
-  const tl2 = new THREE.PointLight(0x7ee8ff, 7, 10);
-  tl2.position.set(0, H - 0.6, 0);
-  tunnel.add(tl1, tl2);
 }
 
 /* الغرفة البيضاء */
@@ -458,28 +473,21 @@ scene.add(roomGroup);
   wall(-ROOM_HALF_W, 0, Math.PI / 2);
   wall(ROOM_HALF_W, 0, -Math.PI / 2);
 
-  const roomLight = new THREE.PointLight(0xfff6e8, 40, ROOM_SIZE * 1.2);
-  roomLight.position.set(0, ROOM_H - 1.5, 0);
-  roomGroup.add(roomLight);
-  const roomLight2 = new THREE.PointLight(0xffd9ec, 14, ROOM_SIZE);
-  roomLight2.position.set(-4, 3, -3);
-  roomGroup.add(roomLight2);
-
   const texLoader = new THREE.TextureLoader();
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.55 });
 
-  /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد أنيقة عالية الدقة من Wikimedia Commons */
+  /* صور المعرض: صورتان محليتان + 8 صور عيد ميلاد أنيقة */
   const galleryPaths = [
-    'assets/gallery/sarah-birthday-1.webp?v=20261207p',
-    'assets/gallery/sarah-birthday-2.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-1.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-2.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-3.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-4.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-5.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-6.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-7.webp?v=20261207p',
-    'assets/gallery/elegant-birthday-8.webp?v=20261207p',
+    'assets/gallery/sarah-birthday-1.webp?v=20261210a',
+    'assets/gallery/sarah-birthday-2.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-1.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-2.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-3.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-4.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-5.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-6.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-7.webp?v=20261210a',
+    'assets/gallery/elegant-birthday-8.webp?v=20261210a',
   ];
 
   function loadGalleryTexture(url) {
@@ -502,14 +510,21 @@ scene.add(roomGroup);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
-  const galleryTextures = galleryPaths.map((url) => loadGalleryTexture(url));
+  const galleryMaterials = galleryPaths.map((url) => new THREE.MeshBasicMaterial({ map: loadGalleryTexture(url) }));
+  const frameGeoCache = new Map();
+  const picGeoCache = new Map();
 
-  function addFrame(tex, x, y, z, ry, w, h = w) {
+  function addFrame(mat, x, y, z, ry, w, h = w) {
+    const key = `${w}x${h}`;
+    if (!frameGeoCache.has(key)) {
+      frameGeoCache.set(key, new THREE.BoxGeometry(w + 0.22, h + 0.22, 0.1));
+      picGeoCache.set(key, new THREE.PlaneGeometry(w, h));
+    }
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = ry;
-    g.add(gBox(w + 0.22, h + 0.22, 0.1, frameMat));
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+    g.add(new THREE.Mesh(frameGeoCache.get(key), frameMat));
+    const pic = new THREE.Mesh(picGeoCache.get(key), mat);
     pic.position.z = 0.06;
     g.add(pic);
     roomGroup.add(g);
@@ -521,22 +536,22 @@ scene.add(roomGroup);
   /* الجدار الخلفي: 6 صور كبيرة */
   for (let i = 0; i < 6; i++) {
     const x = -gallerySpan / 2 + (i / 5) * gallerySpan;
-    addFrame(galleryTextures[i % galleryTextures.length], x, 2.35, -ROOM_HALF_D + wallInset, 0, 1.7, 1.35);
+    addFrame(galleryMaterials[i % galleryMaterials.length], x, 2.35, -ROOM_HALF_D + wallInset, 0, 1.7, 1.35);
   }
   /* الجدار الأيسر: 6 صور */
   for (let i = 0; i < 6; i++) {
     const z = -gallerySpan / 2 + (i / 5) * gallerySpan;
-    addFrame(galleryTextures[(i + 2) % galleryTextures.length], -ROOM_HALF_W + wallInset, 2.25, z, Math.PI / 2, 1.5, 1.2);
+    addFrame(galleryMaterials[(i + 2) % galleryMaterials.length], -ROOM_HALF_W + wallInset, 2.25, z, Math.PI / 2, 1.5, 1.2);
   }
   /* الجدار الأيمن: 6 صور */
   for (let i = 0; i < 6; i++) {
     const z = -gallerySpan / 2 + (i / 5) * gallerySpan;
-    addFrame(galleryTextures[(i + 5) % galleryTextures.length], ROOM_HALF_W - wallInset, 2.25, z, -Math.PI / 2, 1.5, 1.2);
+    addFrame(galleryMaterials[(i + 5) % galleryMaterials.length], ROOM_HALF_W - wallInset, 2.25, z, -Math.PI / 2, 1.5, 1.2);
   }
   /* الجدار الأمامي: 4 صور */
   for (let i = 0; i < 4; i++) {
     const x = -gallerySpan / 2 + (i / 3) * gallerySpan;
-    addFrame(galleryTextures[(i + 7) % galleryTextures.length], x, 2.2, ROOM_HALF_D - wallInset, Math.PI, 1.5, 1.2);
+    addFrame(galleryMaterials[(i + 7) % galleryMaterials.length], x, 2.2, ROOM_HALF_D - wallInset, Math.PI, 1.5, 1.2);
   }
 }
 
@@ -759,13 +774,15 @@ const partyHangingStars = [];
     balloonSpots.push([-ROOM_HALF_W + 0.45, 3.9 + i * 0.35, -ROOM_HALF_D + 3 + i * ((ROOM_SIZE - 6) / 2)]);
     balloonSpots.push([ROOM_HALF_W - 0.45, 3.9 + i * 0.35, -ROOM_HALF_D + 3 + i * ((ROOM_SIZE - 6) / 2)]);
   }
+  const balloonMats = balloonColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1 }));
+  const balloonGeo = new THREE.SphereGeometry(0.24, 12, 12);
+  const balloonStringGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.9, 4);
   balloonSpots.forEach(([x, y, z], i) => {
     const g = new THREE.Group();
-    const bMat = new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.35, metalness: 0.1 });
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), bMat);
+    const b = new THREE.Mesh(balloonGeo, balloonMats[i % balloonMats.length]);
     b.scale.y = 1.25;
     g.add(b);
-    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.9, 4), stringMat);
+    const string = new THREE.Mesh(balloonStringGeo, stringMat);
     string.position.y = -0.75;
     g.add(string);
     g.position.set(x, y, z);
@@ -808,16 +825,18 @@ const partyHangingStars = [];
 
   /* كريمة متقطرة حول الحواف */
   const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+  const dripGeo1 = new THREE.SphereGeometry(0.05, 8, 8);
+  const dripGeo2 = new THREE.SphereGeometry(0.04, 8, 8);
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
-    const drip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), creamMat);
+    const drip = new THREE.Mesh(dripGeo1, creamMat);
     drip.position.set(Math.cos(a) * 0.45, 1.05, 2 + Math.sin(a) * 0.45);
     drip.scale.y = 1.6;
     roomGroup.add(drip);
   }
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + 0.3;
-    const drip = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), creamMat);
+    const drip = new THREE.Mesh(dripGeo2, creamMat);
     drip.position.set(Math.cos(a) * 0.3, 1.25, 2 + Math.sin(a) * 0.3);
     drip.scale.y = 1.5;
     roomGroup.add(drip);
@@ -825,9 +844,10 @@ const partyHangingStars = [];
 
   /* كرز فوق */
   const cherryMat = new THREE.MeshStandardMaterial({ color: 0xff2d55, roughness: 0.35 });
+  const cherryGeo = new THREE.SphereGeometry(0.045, 10, 10);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), cherryMat);
+    const cherry = new THREE.Mesh(cherryGeo, cherryMat);
     cherry.position.set(Math.cos(a) * 0.2, 1.27, 2 + Math.sin(a) * 0.2);
     roomGroup.add(cherry);
   }
@@ -849,20 +869,17 @@ const partyHangingStars = [];
   })();
 
   const candleColors = [0xff6ec0, 0x7ee8ff, 0xffd740, 0xb388ff, 0x69f0ae];
+  const candleGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.2, 8);
+  const flameGeo = new THREE.ConeGeometry(0.028, 0.09, 6);
+  const flameMat = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9a00, emissiveIntensity: 2 });
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     const cx = Math.cos(a) * 0.17;
     const cz = 2 + Math.sin(a) * 0.17;
-    const candle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 0.2, 10),
-      new THREE.MeshStandardMaterial({ color: candleColors[i], roughness: 0.6 })
-    );
+    const candle = new THREE.Mesh(candleGeo, balloonMats[i]);
     candle.position.set(cx, 1.34, cz);
     roomGroup.add(candle);
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.028, 0.09, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9a00, emissiveIntensity: 2 })
-    );
+    const flame = new THREE.Mesh(flameGeo, flameMat);
     flame.position.set(cx, 1.48, cz);
     roomGroup.add(flame);
     const glow = new THREE.Sprite(
@@ -873,9 +890,6 @@ const partyHangingStars = [];
     roomGroup.add(glow);
     partyFlames.push({ flame, glow, phase: i });
   }
-  const candleLight = new THREE.PointLight(0xffb060, 8, 7);
-  candleLight.position.set(0, 1.55, 2);
-  roomGroup.add(candleLight);
 
   /* مجسم 26 فوق الكعكة */
   {
@@ -911,13 +925,11 @@ const partyHangingStars = [];
 
   /* أعلام معلقة (bunting) على الجدار الأمامي */
   const flagGeo = new THREE.ConeGeometry(0.13, 0.26, 4);
+  const flagMats = balloonColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
   const flagSpan = ROOM_SIZE - 4;
   for (let i = 0; i <= 16; i++) {
     const p = i / 16;
-    const flag = new THREE.Mesh(
-      flagGeo,
-      new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.6 })
-    );
+    const flag = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]);
     flag.rotation.x = Math.PI;
     flag.position.set(-flagSpan / 2 + p * flagSpan, ROOM_H - 1.0 - Math.sin(p * Math.PI) * 0.35, ROOM_HALF_D - 0.15);
     roomGroup.add(flag);
@@ -975,8 +987,6 @@ const partyHangingStars = [];
     const cushionMat = new THREE.MeshStandardMaterial({
       color: 0xfff8ef,
       roughness: 0.88,
-      bumpMap: fabricTex,
-      bumpScale: 0.035,
     });
 
     const chairSpots = SEAT_SPOTS.filter((s) => !s.throne).map((s) => [s.x, s.z]);
@@ -989,12 +999,12 @@ const partyHangingStars = [];
       return m;
     };
 
-    const legGeo = new THREE.CylinderGeometry(0.026, 0.016, 0.46, 8);
+    const legGeo = new THREE.CylinderGeometry(0.026, 0.016, 0.46, 6);
     const seatFrameGeo = new THREE.BoxGeometry(0.46, 0.04, 0.46);
-    const cushionGeo = new RoundedBoxGeometry(0.46, 0.09, 0.46, 3, 0.03);
+    const cushionGeo = new RoundedBoxGeometry(0.46, 0.09, 0.46, 1, 0.03);
     const postGeo = new THREE.BoxGeometry(0.035, 0.64, 0.035);
     const railGeo = new THREE.BoxGeometry(0.46, 0.035, 0.035);
-    const backGeo = new RoundedBoxGeometry(0.42, 0.52, 0.07, 3, 0.025);
+    const backGeo = new RoundedBoxGeometry(0.42, 0.52, 0.07, 1, 0.025);
 
     const legs = inst(legGeo, goldMat, chairSpots.length * 4);
     const seatFrames = inst(seatFrameGeo, goldMat, chairSpots.length);
@@ -1054,8 +1064,6 @@ const partyHangingStars = [];
       const velvetMat = new THREE.MeshStandardMaterial({
         color: 0xc2185b,
         roughness: 0.75,
-        bumpMap: fabricTex,
-        bumpScale: 0.03,
       });
       const trimMat = new THREE.MeshStandardMaterial({
         color: 0xe7c26a,
@@ -1161,17 +1169,29 @@ const partyHangingStars = [];
     }
   }
 
-  /* قصاصات ملوّنة متطايرة */
+  /* قصاصات ملوّنة متطايرة (InstancedMesh لتقليل السحوبات) */
+  const confettiGeo = new THREE.PlaneGeometry(0.06, 0.09);
+  const confettiMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const confettiMesh = new THREE.InstancedMesh(confettiGeo, confettiMat, 26);
+  const confettiDummy = new THREE.Object3D();
+  const confettiColor = new THREE.Color();
   for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.06, 0.09),
-      new THREE.MeshBasicMaterial({ color: balloonColors[i % balloonColors.length], side: THREE.DoubleSide })
-    );
-    m.position.set((Math.random() - 0.5) * ROOM_SIZE, Math.random() * (ROOM_H - 0.5), (Math.random() - 0.5) * ROOM_SIZE);
-    m.userData = { speed: 0.15 + Math.random() * 0.25, phase: Math.random() * 6 };
-    roomGroup.add(m);
-    partyConfetti.push(m);
+    const x = (Math.random() - 0.5) * ROOM_SIZE;
+    const y = Math.random() * (ROOM_H - 0.5);
+    const z = (Math.random() - 0.5) * ROOM_SIZE;
+    confettiColor.setHex(balloonColors[i % balloonColors.length]);
+    confettiMesh.setColorAt(i, confettiColor);
+    confettiDummy.position.set(x, y, z);
+    confettiDummy.rotation.set(0, 0, 0);
+    confettiDummy.updateMatrix();
+    confettiMesh.setMatrixAt(i, confettiDummy.matrix);
+    partyConfetti.push({ x, y, z, rz: 0, speed: 0.15 + Math.random() * 0.25, phase: Math.random() * 6 });
   }
+  confettiMesh.instanceMatrix.needsUpdate = true;
+  if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
+  roomGroup.add(confettiMesh);
+  roomGroup.userData.confettiMesh = confettiMesh;
+  roomGroup.userData.confettiDummy = confettiDummy;
 }
 
 function updateParty(t, dt) {
@@ -1179,11 +1199,20 @@ function updateParty(t, dt) {
     b.position.y = b.userData.baseY + Math.sin(t * 1.2 + b.userData.phase) * 0.08;
     b.rotation.z = Math.sin(t * 0.8 + b.userData.phase) * 0.05;
   }
-  for (const c of partyConfetti) {
-    c.position.y -= c.userData.speed * dt;
-    c.rotation.z += dt * 1.5;
-    c.rotation.x = Math.sin(t + c.userData.phase) * 0.5;
-    if (c.position.y < 0.05) c.position.y = 4.2;
+  const confettiMesh = roomGroup.userData.confettiMesh;
+  const confettiDummy = roomGroup.userData.confettiDummy;
+  if (confettiMesh && confettiDummy) {
+    for (let i = 0; i < partyConfetti.length; i++) {
+      const c = partyConfetti[i];
+      c.y -= c.speed * dt;
+      c.rz += dt * 1.5;
+      if (c.y < 0.05) c.y = 4.2;
+      confettiDummy.position.set(c.x, c.y, c.z);
+      confettiDummy.rotation.set(Math.sin(t + c.phase) * 0.5, 0, c.rz);
+      confettiDummy.updateMatrix();
+      confettiMesh.setMatrixAt(i, confettiDummy.matrix);
+    }
+    confettiMesh.instanceMatrix.needsUpdate = true;
   }
   /* لهب الشموع يرتجف ويتوهج */
   for (const f of partyFlames) {
@@ -1273,12 +1302,14 @@ enterBtn.addEventListener('click', () => {
   sitting = false;
   seatedSpot = null;
   sitBtn.classList.remove('show', 'standing');
+  roomAccentLight.intensity = 38;
   startBirthdayMusic();
   player.position.set(ROOM_POS.x, 0, ROOM_POS.z + 5.7);
   player.rotation.y = Math.PI;
+  tpYaw = Math.PI;
   height = 0;
   vy = 0;
-  player.visible = false;
+  player.visible = !firstPerson;
   showToast('مرحباً في حفلة عيد ميلاد سارة 🎂');
   enterBtn.classList.remove('show');
 });
@@ -1311,7 +1342,10 @@ function sitOn(seat) {
   jumpQueued = 0;
   player.position.set(ROOM_POS.x + seat.x, 0, ROOM_POS.z + seat.z);
   player.rotation.y = seat.yaw;
+  tpYaw = seat.yaw;
+  tpPitch = Math.max(tpPitch, 0.36);
   lookPitch = 0;
+  if (player.userData.model) applySitPose(player.userData.model, seat.throne ? 2 : 1);
   sitBtn.textContent = 'قف 🧍';
   sitBtn.classList.add('show', 'standing');
   beep(660, 0.08, 'sine', 0.06);
@@ -1337,6 +1371,7 @@ function standUp() {
   }
   player.position.set(ROOM_POS.x + sx, 0, ROOM_POS.z + sz);
   player.rotation.y = seat.yaw;
+  if (player.userData.model) applySitPose(player.userData.model, 0);
   vel.set(0, 0, 0);
   height = 0;
   vy = 0;
@@ -1401,21 +1436,79 @@ let selectedChar = 'girl';
 let auraKind = 'love';
 const glbModels = {};
 
+function setupCharacterAnimations(model) {
+  const anims = model.userData.animations;
+  if (!anims || !anims.length) return null;
+  const mixer = new THREE.AnimationMixer(model);
+  const byName = (name) => anims.find((a) => a.name.toLowerCase() === name.toLowerCase());
+  const idleClip = byName('Idle') || byName('Jasser_Idle') || anims[0];
+  const walkClip = byName('Walk') || idleClip;
+  const jogClip = byName('Jog') || walkClip;
+  const actions = {
+    idle: mixer.clipAction(idleClip),
+    walk: mixer.clipAction(walkClip),
+    jog: mixer.clipAction(jogClip),
+  };
+  actions.idle.play();
+  return {
+    mixer,
+    actions,
+    current: 'idle',
+    hips: model.getObjectByName('hips'),
+    thighL: model.getObjectByName('thigh.L'),
+    thighR: model.getObjectByName('thigh.R'),
+    shinL: model.getObjectByName('shin.L'),
+    shinR: model.getObjectByName('shin.R'),
+  };
+}
+
+function setCharacterAnim(animCtrl, targetState, timeScale = 1) {
+  if (!animCtrl) return;
+  const next = animCtrl.actions[targetState] || animCtrl.actions.idle;
+  if (animCtrl.current !== targetState) {
+    const prev = animCtrl.actions[animCtrl.current];
+    if (prev && prev !== next) prev.fadeOut(0.18);
+    next.reset().setEffectiveTimeScale(timeScale).setEffectiveWeight(1).fadeIn(0.18).play();
+    animCtrl.current = targetState;
+  } else {
+    next.setEffectiveTimeScale(timeScale);
+  }
+}
+
+function applyAnimatedSitBones(animCtrl) {
+  if (!animCtrl) return;
+  if (animCtrl.thighL) animCtrl.thighL.rotation.set(1.4, 0, 0);
+  if (animCtrl.thighR) animCtrl.thighR.rotation.set(1.4, 0, 0);
+  if (animCtrl.shinL) animCtrl.shinL.rotation.set(1.4, 0, 0);
+  if (animCtrl.shinR) animCtrl.shinR.rotation.set(1.4, 0, 0);
+}
+
+function cloneCharacterModel(kind) {
+  const src = glbModels[kind];
+  if (!src) return kind === 'boy' || kind === 'jasser' ? buildBoy() : buildGirl();
+  const model = skeletonClone(src);
+  model.userData.baseScale = src.userData.baseScale;
+  model.userData.baseY = src.userData.baseY;
+  model.userData.animations = src.userData.animations || null;
+  model.userData.animCtrl = setupCharacterAnimations(model);
+  return model;
+}
+
 function applyCharacter(kind) {
   selectedChar = kind;
   for (const child of [...player.children]) {
     if (child !== ring) player.remove(child);
   }
-  let model;
-  if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
-  else model = kind === 'boy' ? buildBoy() : buildGirl();
+  const model = cloneCharacterModel(kind);
   player.add(model);
   player.userData.parts = model.userData.parts || null;
   player.userData.model = model;
+  player.userData.animCtrl = model.userData.animCtrl || null;
   player.userData.rig = model.getObjectByName('legL')
     ? { legL: model.getObjectByName('legL'), legR: model.getObjectByName('legR') }
     : null;
-  auraKind = kind === 'boy' || kind === 'inuyasha' ? 'fire' : 'love';
+  if (state.mode === 'playing') player.visible = !firstPerson;
+  auraKind = kind === 'boy' || kind === 'jasser' ? 'fire' : 'love';
   auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
   auraBtn.classList.toggle('fire', auraKind === 'fire');
   for (const [k, slot] of Object.entries(previewSlots)) {
@@ -1441,7 +1534,7 @@ function makePreviewSlot(x, fallback) {
 
 const previewSlots = {
   girl: makePreviewSlot(1.1, buildGirl()),
-  inuyasha: makePreviewSlot(-1.1, buildBoy()),
+  jasser: makePreviewSlot(-1.1, buildBoy()),
 };
 
 applyCharacter('girl');
@@ -1529,7 +1622,7 @@ function rigLowerBody(mesh) {
   return skinned;
 }
 
-/* تحميل شخصيات GLB (كاغومي + إنوياشا) */
+/* تحميل شخصيات GLB (كاغومي + جاسر) */
 function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -1538,15 +1631,23 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
     (gltf) => {
       const model = gltf.scene;
 
-      /* تجهيز الأرجل بعظام قبل قياس الحجم */
+      /* إذا كان المجسم ثابتاً بدون هيكل عظمي، نبني له عظام أرجل */
+      let hasSkin = false;
       let srcMesh = null;
       model.traverse((o) => {
+        if (o.isSkinnedMesh) {
+          hasSkin = true;
+          o.frustumCulled = false;
+        }
         if (o.isMesh && !srcMesh) srcMesh = o;
       });
-      if (srcMesh) {
+      if (srcMesh && !hasSkin && !(gltf.animations && gltf.animations.length)) {
         const skinned = rigLowerBody(srcMesh);
         srcMesh.parent.add(skinned);
         srcMesh.parent.remove(srcMesh);
+      }
+      if (gltf.animations && gltf.animations.length) {
+        model.userData.animations = gltf.animations;
       }
 
       const box = new THREE.Box3().setFromObject(model);
@@ -1563,11 +1664,18 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
       glbModels[kind] = model;
 
       const slot = previewSlots[kind];
-      slot.clear();
-      slot.add(skeletonClone(model));
+      if (slot) {
+        slot.clear();
+        const previewClone = cloneCharacterModel(kind);
+        if (previewClone.userData.animCtrl) {
+          setCharacterAnim(previewClone.userData.animCtrl, 'walk', 0.8);
+        }
+        slot.userData.animCtrl = previewClone.userData.animCtrl || null;
+        slot.add(previewClone);
+      }
 
       if (selectedChar === kind) applyCharacter(kind);
-      showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : '🗡️ شخصية إنوياشا جاهزة!', 2500);
+      showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : '🔥 شخصية جاسر جاهزة!', 2500);
       if (blocking) assetDone();
       if (onDone) onDone();
     },
@@ -1580,8 +1688,8 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   );
 }
 
-const loadInuyasha = () => loadGlbCharacter('assets/models/inuyasha.glb?v=20261207p', 'inuyasha', false);
-loadGlbCharacter('assets/models/kagome.glb?v=20261207p', 'girl', true, loadInuyasha);
+loadGlbCharacter('assets/models/kagome.glb?v=20261210a', 'girl', true);
+loadGlbCharacter('assets/models/jasser.glb?v=20261210a', 'jasser', false);
 
 /* ==================== المدخلات ==================== */
 const keys = {};
@@ -1589,6 +1697,9 @@ window.addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   if (e.key === ' ' && !e.repeat) jumpQueued = 0.15;
+  if (e.key.toLowerCase() === 'v' && !e.repeat && state.mode === 'playing') {
+    setCameraMode(!firstPerson);
+  }
   keys[e.key.toLowerCase()] = true;
 });
 window.addEventListener('keyup', (e) => {
@@ -1729,53 +1840,73 @@ for (let i = 0; i < (ENABLE_MONSTERS ? 5 : 0); i++) {
   bugs.push(g);
 }
 
-/* ==================== الجسيمات ==================== */
-const particles = [];
+/* ==================== الجسيمات (مجمّعة بدون إضافات/حذف متكرر) ==================== */
 const particleGeo = new THREE.SphereGeometry(0.06, 6, 6);
+const particlePool = Array.from({ length: 28 }, () => {
+  const mesh = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+  mesh.visible = false;
+  scene.add(mesh);
+  return { mesh, vel: new THREE.Vector3(), life: 0, maxLife: 0.8 };
+});
+
+function spawnParticle(x, y, z, vx, vy, vz, color, life) {
+  let slot = particlePool.find((p) => p.life <= 0);
+  if (!slot) slot = particlePool[0];
+  slot.mesh.position.set(x, y, z);
+  slot.mesh.material.color.setHex(color);
+  slot.mesh.material.opacity = 1;
+  slot.mesh.scale.setScalar(1);
+  slot.mesh.visible = true;
+  slot.vel.set(vx, vy, vz);
+  slot.life = life;
+  slot.maxLife = life;
+}
 
 function burst(pos, color, n = 12) {
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color, transparent: true }));
-    m.position.copy(pos);
-    scene.add(m);
-    particles.push({
-      mesh: m,
-      vel: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3 + 1, (Math.random() - 0.5) * 4),
-      life: 0.8,
-    });
+    spawnParticle(
+      pos.x,
+      pos.y,
+      pos.z,
+      (Math.random() - 0.5) * 4,
+      Math.random() * 3 + 1,
+      (Math.random() - 0.5) * 4,
+      color,
+      0.8
+    );
   }
 }
 
 function dustBurst() {
-  for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: 0x9a7dff, transparent: true }));
-    m.position.set(
+  for (let i = 0; i < 8; i++) {
+    spawnParticle(
       player.position.x + (Math.random() - 0.5) * 0.6,
       0.06,
-      player.position.z + (Math.random() - 0.5) * 0.6
+      player.position.z + (Math.random() - 0.5) * 0.6,
+      (Math.random() - 0.5) * 3,
+      Math.random() * 1.5,
+      (Math.random() - 0.5) * 3,
+      0x9a7dff,
+      0.5
     );
-    scene.add(m);
-    particles.push({
-      mesh: m,
-      vel: new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3),
-      life: 0.5,
-    });
   }
 }
 
 function updateParticles(dt) {
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
+  for (let i = 0; i < particlePool.length; i++) {
+    const p = particlePool[i];
+    if (p.life <= 0) continue;
     p.life -= dt;
+    if (p.life <= 0) {
+      p.life = 0;
+      p.mesh.visible = false;
+      continue;
+    }
     p.mesh.position.addScaledVector(p.vel, dt);
     p.vel.y -= 9 * dt;
-    p.mesh.material.opacity = Math.max(0, p.life / 0.8);
-    p.mesh.scale.setScalar(Math.max(0.001, p.life / 0.8));
-    if (p.life <= 0) {
-      scene.remove(p.mesh);
-      p.mesh.material.dispose();
-      particles.splice(i, 1);
-    }
+    const ratio = Math.max(0.001, p.life / p.maxLife);
+    p.mesh.material.opacity = ratio;
+    p.mesh.scale.setScalar(ratio);
   }
 }
 
@@ -1856,10 +1987,16 @@ function makeNameSprite(text) {
 }
 
 function applySitPose(model, sit) {
+  const animCtrl = model.userData.animCtrl;
   const rig = model.userData.rig;
   const parts = model.userData.parts;
   const baseY = model.userData.baseY || 0;
-  if (rig) {
+  if (animCtrl) {
+    if (sit) {
+      setCharacterAnim(animCtrl, 'idle', 1);
+      applyAnimatedSitBones(animCtrl);
+    }
+  } else if (rig) {
     rig.legL.rotation.x = sit ? -1.22 : 0;
     rig.legR.rotation.x = sit ? -1.22 : 0;
     if (rig.kneeL) rig.kneeL.rotation.x = sit ? 1.22 : 0;
@@ -1872,13 +2009,15 @@ function applySitPose(model, sit) {
     model.position.y = baseY;
     return;
   }
-  const hipLocal = rig
-    ? rig.root
-      ? rig.root.position.y
-      : rig.legL.position.y
-    : parts
-      ? parts.legL.position.y
-      : 0.5;
+  const hipLocal = animCtrl && animCtrl.hips
+    ? animCtrl.hips.position.y
+    : rig
+      ? rig.root
+        ? rig.root.position.y
+        : rig.legL.position.y
+      : parts
+        ? parts.legL.position.y
+        : 0.5;
   const hipWorld = baseY + hipLocal * model.scale.y;
   const seatTop = sit === 2 ? THRONE_TOP_Y : SEAT_TOP_Y;
   model.position.y = baseY - Math.max(0, hipWorld - seatTop);
@@ -1887,10 +2026,8 @@ function applySitPose(model, sit) {
 function addRemote(p) {
   if (!p || p.id === (network && network.id) || remotes.has(p.id)) return;
   const group = new THREE.Group();
-  const kind = p.kind === 'inuyasha' ? 'inuyasha' : p.kind === 'boy' ? 'boy' : 'girl';
-  let model;
-  if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
-  else model = kind === 'boy' ? buildBoy() : buildGirl();
+  const kind = p.kind === 'jasser' ? 'jasser' : p.kind === 'boy' ? 'boy' : 'girl';
+  const model = cloneCharacterModel(kind);
   if (model.userData.baseY === undefined) model.userData.baseY = model.position.y;
   if (model.userData.rig === undefined) {
     const legL = model.getObjectByName('legL');
@@ -1908,6 +2045,7 @@ function addRemote(p) {
   const r = {
     group,
     model,
+    animCtrl: model.userData.animCtrl || null,
     target: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0),
     rot: p.rot || 0,
     sit: 0,
@@ -2160,16 +2298,48 @@ auraBtn.addEventListener('click', () => {
   }
 });
 
-/* منظور الشخص الأول فقط */
-let firstPerson = true;
+/* ==================== تبديل المنظور (الأول / الثالث) ==================== */
+let firstPerson = false;
+let tpYaw = Math.PI;
+let tpPitch = 0.34;
+let tpDist = 5.5;
 
-/* النظر باللمس في المنظور الأول */
+function setCameraMode(isFirst, announce = true) {
+  firstPerson = isFirst;
+  if (!firstPerson) {
+    tpYaw = player.rotation.y;
+  }
+  if (state.mode === 'playing') {
+    player.visible = !firstPerson;
+  }
+  if (viewBtn) {
+    viewBtn.textContent = firstPerson ? '👁️' : '🎥';
+    viewBtn.classList.toggle('active', !firstPerson);
+    viewBtn.setAttribute('aria-label', firstPerson ? 'التبديل إلى منظور الشخص الثالث' : 'التبديل إلى منظور الشخص الأول');
+    viewBtn.title = firstPerson ? 'التبديل إلى منظور الشخص الثالث (V)' : 'التبديل إلى منظور الشخص الأول (V)';
+  }
+  if (announce) {
+    showToast(firstPerson ? '👁️ منظور الشخص الأول' : '🎥 منظور الشخص الثالث', 1500);
+  }
+}
+
+setCameraMode(false, false);
+
+if (viewBtn) {
+  viewBtn.addEventListener('click', () => {
+    setCameraMode(!firstPerson);
+    initAudio();
+    beep(firstPerson ? 560 : 720, 0.06, 'triangle', 0.05);
+  });
+}
+
+/* النظر باللمس (الأول) وتدوير الكاميرا (الثالث) */
 let lookPitch = 0;
 let lookPointer = null;
 let lookX = 0;
 let lookY = 0;
 canvas.addEventListener('pointerdown', (e) => {
-  if (!firstPerson) return;
+  if (state.mode !== 'playing') return;
   if (e.clientX < window.innerWidth * 0.5) return;
   lookPointer = e.pointerId;
   lookX = e.clientX;
@@ -2177,19 +2347,32 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!firstPerson || e.pointerId !== lookPointer) return;
+  if (state.mode !== 'playing' || e.pointerId !== lookPointer) return;
   const dx = e.clientX - lookX;
   const dy = e.clientY - lookY;
   lookX = e.clientX;
   lookY = e.clientY;
-  player.rotation.y -= dx * 0.005;
-  lookPitch = THREE.MathUtils.clamp(lookPitch - dy * 0.004, -0.6, 0.6);
+  if (firstPerson) {
+    player.rotation.y -= dx * 0.005;
+    lookPitch = THREE.MathUtils.clamp(lookPitch - dy * 0.004, -0.6, 0.6);
+  } else {
+    tpYaw -= dx * 0.006;
+    tpPitch = THREE.MathUtils.clamp(tpPitch + dy * 0.004, 0.08, 0.85);
+  }
 });
 const endLook = (e) => {
   if (e.pointerId === lookPointer) lookPointer = null;
 };
 canvas.addEventListener('pointerup', endLook);
 canvas.addEventListener('pointercancel', endLook);
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (firstPerson || state.mode !== 'playing') return;
+    tpDist = THREE.MathUtils.clamp(tpDist + Math.sign(e.deltaY) * 0.45, 3.2, 9.5);
+  },
+  { passive: true }
+);
 
 /* ==================== HUD والحالة ==================== */
 function updateHUD() {
@@ -2219,9 +2402,13 @@ function resetGame() {
   bugs.forEach(placeBug);
   player.position.set(0, 0, 0);
   player.rotation.y = Math.PI; /* يواجه الباب مباشرة */
+  tpYaw = Math.PI;
+  tpPitch = 0.34;
   lookPitch = 0;
   player.scale.set(1, 1, 1);
   player.visible = !firstPerson;
+  if (player.userData.model) applySitPose(player.userData.model, 0);
+  roomAccentLight.intensity = 0;
   vel.set(0, 0, 0);
   vy = 0;
   height = 0;
@@ -2430,6 +2617,14 @@ function dampAngle(current, target, lambda, dt) {
   return current + diff * (1 - Math.exp(-lambda * dt));
 }
 
+/* متجهات مؤقتة لإزالة التخصيصات المتكررة داخل حلقة الرندر */
+const _moveTarget = new THREE.Vector3();
+const _moveRight = new THREE.Vector3();
+const _doorTarget = new THREE.Vector3();
+const _eyeVec = new THREE.Vector3();
+const _camTarget = new THREE.Vector3();
+const _tmpPos = new THREE.Vector3();
+
 function updateSara(dt, t) {
   /* أثناء الجلوس: لا حركة ولا قفز، والكاميرا فقط تدور بالنظر */
   if (sitting) {
@@ -2439,6 +2634,12 @@ function updateSara(dt, t) {
     onGround = true;
     jumpQueued = 0;
     player.position.y = 0;
+    const animCtrl = player.userData.animCtrl;
+    if (animCtrl) {
+      setCharacterAnim(animCtrl, 'idle', 1);
+      animCtrl.mixer.update(dt);
+      applyAnimatedSitBones(animCtrl);
+    }
     return;
   }
 
@@ -2455,22 +2656,14 @@ function updateSara(dt, t) {
     z /= len;
   }
 
-  let target;
-  if (firstPerson) {
-    const fwd = -z;
-    target = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)).multiplyScalar(SPEED * fwd);
-    const right = new THREE.Vector3(-Math.cos(player.rotation.y), 0, Math.sin(player.rotation.y));
-    target.addScaledVector(right, x * SPEED);
-  } else {
-    /* حركة نسبةً لاتجاه الكاميرا (الطريقة القياسية) */
-    const camYaw = Math.atan2(player.position.x - camera.position.x, player.position.z - camera.position.z);
-    const wx = Math.sin(camYaw) * -z - Math.cos(camYaw) * x;
-    const wz = Math.cos(camYaw) * -z + Math.sin(camYaw) * x;
-    target = new THREE.Vector3(wx, 0, wz).multiplyScalar(SPEED);
-  }
+  const moveYaw = firstPerson ? player.rotation.y : tpYaw;
+  const fwd = -z;
+  _moveTarget.set(Math.sin(moveYaw), 0, Math.cos(moveYaw)).multiplyScalar(SPEED * fwd);
+  _moveRight.set(-Math.cos(moveYaw), 0, Math.sin(moveYaw));
+  _moveTarget.addScaledVector(_moveRight, x * SPEED);
   const k = Math.min(1, dt * 12);
-  vel.x += (target.x - vel.x) * k;
-  vel.z += (target.z - vel.z) * k;
+  vel.x += (_moveTarget.x - vel.x) * k;
+  vel.z += (_moveTarget.z - vel.z) * k;
 
   player.position.x += vel.x * dt;
   player.position.z += vel.z * dt;
@@ -2571,18 +2764,38 @@ function updateSara(dt, t) {
     onGround = false;
   }
 
+  const speedSq = vel.x * vel.x + vel.z * vel.z;
+  const speed = Math.sqrt(speedSq);
   const bob =
-    onGround && vel.length() > 0.5
-      ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.1 * Math.min(1, vel.length() / SPEED)
+    onGround && speed > 0.5 && !player.userData.animCtrl
+      ? Math.abs(Math.sin(t * 12)) * 0.1 * Math.min(1, speed / SPEED)
       : 0;
   player.position.y = height + bob;
 
-  /* أنيميشن الأطراف */
+  /* أنيميشن الأطراف / AnimationMixer */
+  const animCtrl = player.userData.animCtrl;
   const parts = player.userData.parts;
-  const speed = Math.hypot(vel.x, vel.z);
   let giggleFactor = 0;
 
-  if (parts) {
+  if (animCtrl) {
+    const model = player.userData.model;
+    const bs = (model && model.userData.baseScale) || 1;
+    if (model) {
+      model.scale.setScalar(bs);
+      model.rotation.z = 0;
+      model.rotation.x = !onGround ? -0.1 : 0;
+    }
+    if (!onGround) {
+      setCharacterAnim(animCtrl, 'jog', 0.45);
+    } else if (speed > SPEED * 0.65) {
+      setCharacterAnim(animCtrl, 'jog', Math.max(0.8, (speed / SPEED) * 1.05));
+    } else if (speed > 0.6) {
+      setCharacterAnim(animCtrl, 'walk', Math.max(0.75, speed / 3.5));
+    } else {
+      setCharacterAnim(animCtrl, 'idle', 1);
+    }
+    animCtrl.mixer.update(dt);
+  } else if (parts) {
     if (!onGround) {
       parts.armL.rotation.z = 2.3;
       parts.armR.rotation.z = -2.3;
@@ -2613,7 +2826,7 @@ function updateSara(dt, t) {
         beep(1200, 0.07, 'triangle', 0.07, 0.09);
         beep(1000, 0.09, 'triangle', 0.06, 0.18);
         beep(1300, 0.08, 'triangle', 0.05, 0.28);
-        burst(new THREE.Vector3(player.position.x, 1.3, player.position.z), 0xff6ec0, 8);
+        burst(_tmpPos.set(player.position.x, 1.3, player.position.z), 0xff6ec0, 8);
       }
       if (giggleTime > 0) {
         giggleTime -= dt;
@@ -2696,7 +2909,7 @@ function updateSara(dt, t) {
   player.scale.set(sx, sy, sx);
 }
 
-function updateBugs(dt) {
+function updateBugs(dt, t) {
   const mult = 1 + state.score * 0.035;
   for (const b of bugs) {
     const u = b.userData;
@@ -2714,7 +2927,7 @@ function updateBugs(dt) {
       u.dir.set(-b.position.x + (Math.random() - 0.5) * 4, 0, -b.position.z + (Math.random() - 0.5) * 4).normalize();
     }
 
-    b.position.y = 0.7 + Math.sin(performance.now() * 0.006 + u.speed * 3) * 0.12;
+    b.position.y = 0.7 + Math.sin(t * 6 + u.speed * 3) * 0.12;
     b.rotation.x += dt * 2;
     b.rotation.y += dt * 3;
   }
@@ -2750,7 +2963,7 @@ function checkCollisions() {
         state.hearts--;
         state.invuln = 2;
         beep(140, 0.3, 'sawtooth', 0.2);
-        burst(player.position.clone().setY(1), 0xff3b5c, 16);
+        burst(_tmpPos.set(player.position.x, 1, player.position.z), 0xff3b5c, 16);
         vibrate(120);
         updateHUD();
         if (state.hearts <= 0) lose();
@@ -2763,8 +2976,9 @@ function checkCollisions() {
 /* ==================== الكاميرا ==================== */
 function updateCameraFraming() {
   const portrait = window.innerHeight > window.innerWidth;
-  camOffset.set(0, portrait ? 10 : 7.5, portrait ? 14 : 11);
+  camOffset.set(0, portrait ? 4.4 : 3.4, portrait ? 6.8 : 5.5);
   menuCamOffset.set(0, portrait ? 4.2 : 3.2, portrait ? 6 : 4.8);
+  tpDist = portrait ? 6.8 : 5.5;
 }
 
 window.addEventListener('resize', () => {
@@ -2782,27 +2996,30 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  floaters.forEach((f) => {
+  for (let i = 0; i < floaters.length; i++) {
+    const f = floaters[i];
     f.position.y = f.userData.baseY + Math.sin(t * f.userData.speed + f.userData.phase) * 0.4;
-  });
+  }
 
-  crystals.forEach((c) => {
-    if (c.userData.collected) return;
+  for (let i = 0; i < crystals.length; i++) {
+    const c = crystals[i];
+    if (c.userData.collected) continue;
     c.rotation.y += dt * 1.2;
     c.children[0].rotation.x += dt * 0.8;
     c.position.y = c.userData.baseY + Math.sin(t * 2 + c.userData.phase) * 0.2;
-  });
+  }
 
   if (state.mode === 'playing') {
     state.time += dt;
     updateSara(dt, t);
-    updateBugs(dt);
+    updateBugs(dt, t);
     checkCollisions();
     updateAura(t);
 
     /* باب المعرض */
-    const doorTarget = insideRoom ? new THREE.Vector3(ROOM_POS.x, 0, ROOM_POS.z + ROOM_HALF_D - 0.2) : outerDoor.position;
-    const doorDist = Math.hypot(player.position.x - doorTarget.x, player.position.z - doorTarget.z);
+    if (insideRoom) _doorTarget.set(ROOM_POS.x, 0, ROOM_POS.z + ROOM_HALF_D - 0.2);
+    else _doorTarget.copy(outerDoor.position);
+    const doorDist = Math.hypot(player.position.x - _doorTarget.x, player.position.z - _doorTarget.z);
     enterBtn.classList.toggle('show', !insideRoom && doorDist < ENTER_RADIUS);
     enterBtn.textContent = 'دخول 🚪';
 
@@ -2850,13 +3067,18 @@ function animate() {
     }
   } else if (state.mode === 'menu') {
     for (const slot of Object.values(previewSlots)) {
+      if (!slot.visible) continue;
       slot.rotation.y += dt * 0.5;
-      const l = slot.getObjectByName('legL');
-      const r = slot.getObjectByName('legR');
-      if (l) {
-        const ph = t * 5;
-        l.rotation.x = Math.sin(ph) * 0.4;
-        r.rotation.x = -Math.sin(ph) * 0.4;
+      if (slot.userData.animCtrl) {
+        slot.userData.animCtrl.mixer.update(dt);
+      } else {
+        const l = slot.getObjectByName('legL');
+        const r = slot.getObjectByName('legR');
+        if (l) {
+          const ph = t * 5;
+          l.rotation.x = Math.sin(ph) * 0.4;
+          r.rotation.x = -Math.sin(ph) * 0.4;
+        }
       }
     }
   }
@@ -2869,9 +3091,22 @@ function animate() {
       remotes.delete(id);
       continue;
     }
+    const moveDistSq = r.group.position.distanceToSquared(r.target);
     r.group.position.lerp(r.target, 1 - Math.pow(0.001, dt));
     r.group.rotation.y += ((((r.rot - r.group.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
-    if (r.sit && r.model) {
+    if (r.animCtrl) {
+      if (r.sit) {
+        setCharacterAnim(r.animCtrl, 'idle', 1);
+      } else if (moveDistSq > 0.04) {
+        setCharacterAnim(r.animCtrl, 'jog', 1);
+      } else if (moveDistSq > 0.0005) {
+        setCharacterAnim(r.animCtrl, 'walk', 1);
+      } else {
+        setCharacterAnim(r.animCtrl, 'idle', 1);
+      }
+      r.animCtrl.mixer.update(dt);
+      if (r.sit) applyAnimatedSitBones(r.animCtrl);
+    } else if (r.sit && r.model) {
       /* تمايل لطيف للأرجل أثناء الجلوس */
       const ph = t * 2.1 + r.phase;
       const swing = Math.sin(ph) * 0.05;
@@ -2912,20 +3147,44 @@ function animate() {
     const fz = Math.cos(player.rotation.y) * cp;
     const fy = Math.sin(lookPitch);
     const eyeH = sitting ? (seatedSpot && seatedSpot.throne ? 1.2 : 1.05) : 1.42;
-    const eye = new THREE.Vector3(player.position.x, player.position.y + eyeH, player.position.z);
-    camera.position.lerp(eye, 1 - Math.pow(0.0005, dt));
+    _eyeVec.set(player.position.x, player.position.y + eyeH, player.position.z);
+    camera.position.lerp(_eyeVec, 1 - Math.pow(0.0005, dt));
     camera.lookAt(player.position.x + fx * 4, player.position.y + eyeH + fy * 4, player.position.z + fz * 4);
-  } else {
-    const view = state.mode === 'menu' ? menuCamOffset : camOffset;
-    let tx = player.position.x;
-    let tz = player.position.z + view.z;
-    if (state.mode === 'playing') {
-      /* الكاميرا تدور وراء ظهر الشخصية */
-      tx = player.position.x - Math.sin(player.rotation.y) * view.z;
-      tz = player.position.z - Math.cos(player.rotation.y) * view.z;
+  } else if (state.mode === 'playing') {
+    /* منظور الشخص الثالث: كاميرا مدارية خلف الشخصية مع احترام جدران النفق والغرفة */
+    const inTunnel =
+      !insideRoom &&
+      player.position.z > -6.2 &&
+      player.position.z < 14.2 &&
+      Math.abs(player.position.x) < 2.8;
+    let d = tpDist;
+    if (inTunnel) d = Math.min(d, 3.2);
+    else if (insideRoom) d = Math.min(d, sitting ? 3.2 : 4.2);
+
+    const cp = Math.cos(tpPitch);
+    const horiz = cp * d;
+    let cx = player.position.x - Math.sin(tpYaw) * horiz;
+    let cz = player.position.z - Math.cos(tpYaw) * horiz;
+    let cy = player.position.y + 1.2 + Math.sin(tpPitch) * d;
+
+    if (inTunnel) {
+      cx = THREE.MathUtils.clamp(cx, -2.2, 2.2);
+      cz = THREE.MathUtils.clamp(cz, -5.5, 13.5);
+      cy = THREE.MathUtils.clamp(cy, 0.7, 2.85);
+    } else if (insideRoom) {
+      cx = THREE.MathUtils.clamp(cx, ROOM_POS.x - ROOM_HALF_W + 0.5, ROOM_POS.x + ROOM_HALF_W - 0.5);
+      cz = THREE.MathUtils.clamp(cz, ROOM_POS.z - ROOM_HALF_D + 0.5, ROOM_POS.z + ROOM_HALF_D - 0.5);
+      cy = THREE.MathUtils.clamp(cy, 0.65, ROOM_H - 0.45);
+    } else {
+      cy = Math.max(0.7, cy);
     }
-    const camTarget = new THREE.Vector3(tx, view.y + height * 0.35, tz);
-    camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
+
+    _camTarget.set(cx, cy, cz);
+    camera.position.lerp(_camTarget, 1 - Math.pow(0.001, dt));
+    camera.lookAt(player.position.x, player.position.y + 1.15, player.position.z);
+  } else {
+    _camTarget.set(player.position.x, menuCamOffset.y + height * 0.35, player.position.z + menuCamOffset.z);
+    camera.position.lerp(_camTarget, 1 - Math.pow(0.0015, dt));
     camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
   }
 
