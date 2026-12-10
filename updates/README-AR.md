@@ -1,7 +1,9 @@
 # التحديث السحابي للعبة سارة (لا مزيد من النزل/الحذف)
 
 الفكرة: التطبيق عند فتحه يفحص
-`https://sweetcoinss.github.io/sara/updates/update.json`
+`https://raw.githubusercontent.com/Sweetcoinss/sara/main/updates/update.json`
+(نفس الملف متاح أيضًا عبر GitHub Pages على
+`https://sweetcoinss.github.io/sara/updates/update.json`)
 وإذا كان `latestVersionCode` أكبر من نسخة التطبيق الحالية، يعرض تنبيه
 «يتوفر تحديث جديد» ← تنزيل الـ APK الجديد ← تثبيته فوق الحالي.
 بيانات الهاتف والحفظ تبقى كما هي — **لا إلغاء تثبيت ولا إعادة تنزيل يدوي**.

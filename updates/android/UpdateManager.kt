@@ -28,7 +28,10 @@ import java.net.URL
  */
 object UpdateManager {
 
-    private const val UPDATE_URL = "https://sweetcoinss.github.io/sara/updates/update.json"
+    // رابط المانيفست السحابي (يُقرأ من فرع main مباشرة — فوري بدون انتظار بناء Pages)
+    // البديل عبر GitHub Pages: https://sweetcoinss.github.io/sara/updates/update.json
+    private const val UPDATE_URL =
+        "https://raw.githubusercontent.com/Sweetcoinss/sara/main/updates/update.json"
     private const val APK_NAME = "sara-update.apk"
 
     /** استدعِها مرة واحدة من MainActivity.onCreate بعد super.onCreate. */
