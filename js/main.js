@@ -1408,7 +1408,9 @@ function applyCharacter(kind) {
     if (child !== ring) player.remove(child);
   }
   let model;
-  if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
+  /* جاسر: الميكسر مربوط بعظام الأصل، فلا نكلونه وإلا انكسرت الأنيميشن */
+  if (glbModels[kind] && kind === 'jasser' && glbModels[kind].userData.mixer) model = glbModels[kind];
+  else if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
   else model = kind === 'boy' ? buildBoy() : buildGirl();
   player.add(model);
   player.userData.parts = model.userData.parts || null;
@@ -1416,7 +1418,7 @@ function applyCharacter(kind) {
   player.userData.rig = model.getObjectByName('legL')
     ? { legL: model.getObjectByName('legL'), legR: model.getObjectByName('legR') }
     : null;
-  auraKind = kind === 'boy' || kind === 'inuyasha' ? 'fire' : 'love';
+  auraKind = kind === 'boy' || kind === 'jasser' ? 'fire' : 'love';
   auraBtn.textContent = auraKind === 'fire' ? '🔥' : '💖';
   auraBtn.classList.toggle('fire', auraKind === 'fire');
   for (const [k, slot] of Object.entries(previewSlots)) {
@@ -1442,7 +1444,7 @@ function makePreviewSlot(x, fallback) {
 
 const previewSlots = {
   girl: makePreviewSlot(1.1, buildGirl()),
-  inuyasha: makePreviewSlot(-1.1, buildBoy()),
+  jasser: makePreviewSlot(-1.1, buildBoy()),
 };
 
 applyCharacter('girl');
@@ -1544,10 +1546,18 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
       model.traverse((o) => {
         if (o.isMesh && !srcMesh) srcMesh = o;
       });
-      if (srcMesh) {
+      if (srcMesh && kind !== 'jasser') {
         const skinned = rigLowerBody(srcMesh);
         srcMesh.parent.add(skinned);
         srcMesh.parent.remove(srcMesh);
+      }
+
+      /* جاسر مربوط أصلاً بهيكل كامل: ما نبدلش جلده، ونشغل أنيميشناته بالميكسر */
+      if (kind === 'jasser' && gltf.animations && gltf.animations.length) {
+        const mixer = new THREE.AnimationMixer(model);
+        model.userData.actions = {};
+        for (const clip of gltf.animations) model.userData.actions[clip.name] = mixer.clipAction(clip);
+        model.userData.mixer = mixer;
       }
 
       const box = new THREE.Box3().setFromObject(model);
@@ -1568,7 +1578,7 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
       slot.add(skeletonClone(model));
 
       if (selectedChar === kind) applyCharacter(kind);
-      showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : '🗡️ شخصية إنوياشا جاهزة!', 2500);
+      showToast(kind === 'girl' ? '🏹 شخصية كاغومي جاهزة!' : kind === 'jasser' ? '🐻 شخصية جاسر جاهزة!' : '🗡️ شخصية إنوياشا جاهزة!', 2500);
       if (blocking) assetDone();
       if (onDone) onDone();
     },
@@ -1581,8 +1591,8 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   );
 }
 
-const loadInuyasha = () => loadGlbCharacter('assets/models/inuyasha.glb?v=20261207p', 'inuyasha', false);
-loadGlbCharacter('assets/models/kagome.glb?v=20261207p', 'girl', true, loadInuyasha);
+const loadJasser = () => loadGlbCharacter('assets/models/jasser-animated.glb?v=20261210b', 'jasser', false);
+loadGlbCharacter('assets/models/kagome.glb?v=20261207p', 'girl', true, loadJasser);
 
 /* ==================== المدخلات ==================== */
 const keys = {};
@@ -1888,7 +1898,7 @@ function applySitPose(model, sit) {
 function addRemote(p) {
   if (!p || p.id === (network && network.id) || remotes.has(p.id)) return;
   const group = new THREE.Group();
-  const kind = p.kind === 'inuyasha' ? 'inuyasha' : p.kind === 'boy' ? 'boy' : 'girl';
+  const kind = p.kind === 'jasser' || p.kind === 'inuyasha' ? 'jasser' : p.kind === 'boy' ? 'boy' : 'girl';
   let model;
   if (glbModels[kind]) model = skeletonClone(glbModels[kind]);
   else model = kind === 'boy' ? buildBoy() : buildGirl();
@@ -1899,6 +1909,19 @@ function addRemote(p) {
     model.userData.rig = legL && legR
       ? { root: model.getObjectByName('rigRoot'), legL, legR, kneeL: model.getObjectByName('kneeL'), kneeR: model.getObjectByName('kneeR') }
       : null;
+  }
+  /* جاسر البعيد: ميكسر خاص بالنسخة المكلونة حتى يتحرك في أجهزة الآخرين */
+  let jasserMixer = null;
+  let jasserActions = null;
+  if (kind === 'jasser' && glbModels['jasser'] && glbModels['jasser'].userData.actions) {
+    jasserMixer = new THREE.AnimationMixer(model);
+    jasserActions = {};
+    for (const clipName of Object.keys(glbModels['jasser'].userData.actions)) {
+      const srcClip = glbModels['jasser'].userData.actions[clipName].getClip();
+      jasserActions[clipName] = jasserMixer.clipAction(srcClip);
+    }
+    const idleName = jasserActions['Idle'] ? 'Idle' : Object.keys(jasserActions)[0];
+    if (idleName) jasserActions[idleName].play();
   }
   group.add(model);
   const label = makeNameSprite(p.name || `لاعب ${p.id}`);
@@ -1914,6 +1937,9 @@ function addRemote(p) {
     sit: 0,
     phase: Math.random() * 6,
     lastSeen: performance.now(),
+    mixer: jasserMixer,
+    actions: jasserActions,
+    currentClip: null,
   };
   remotes.set(p.id, r);
   const sit = p.sit === 2 ? 2 : p.sit === 1 ? 1 : 0;
@@ -2688,6 +2714,26 @@ function updateSara(dt, t) {
           rig.legR.rotation.x += (0 - rig.legR.rotation.x) * Math.min(1, dt * 10);
         }
       }
+      /* جاسر: أنيميشناته الخاصة تتبع نفس حالة الحركة (وقوف/مشي/جري) */
+      if (model.userData.mixer) {
+        const acts = model.userData.actions || {};
+        const firstClip = Object.keys(acts)[0];
+        const want = !onGround || speed <= 0.6
+          ? (acts['Idle'] ? 'Idle' : acts['Jasser_Idle'] ? 'Jasser_Idle' : firstClip)
+          : (speed > SPEED * 0.7 && acts['Jog'] ? 'Jog' : acts['Walk'] ? 'Walk' : firstClip);
+        if (want && model.userData.currentClip !== want && acts[want]) {
+          const next = acts[want];
+          next.reset().fadeIn(0.25).play();
+          const prev = acts[model.userData.currentClip];
+          if (prev && prev !== next) prev.fadeOut(0.25);
+          model.userData.currentClip = want;
+        }
+        if (model.userData.currentClip === undefined && acts[firstClip]) {
+          acts[firstClip].play();
+          model.userData.currentClip = firstClip;
+        }
+        model.userData.mixer.update(dt);
+      }
     }
   }
 
@@ -2884,6 +2930,19 @@ function animate() {
     }
     r.group.position.lerp(r.target, 1 - Math.pow(0.001, dt));
     r.group.rotation.y += ((((r.rot - r.group.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 8);
+    if (r.mixer && r.actions) {
+      /* جاسر البعيد: يمشي وهو يتحرك ويقف وهو ثابت */
+      const movingFar = r.group.position.distanceTo(r.target) > 0.08;
+      const want = !r.sit && movingFar && r.actions['Walk'] ? 'Walk' : (r.actions['Idle'] ? 'Idle' : Object.keys(r.actions)[0]);
+      if (want && r.currentClip !== want && r.actions[want]) {
+        const next = r.actions[want];
+        next.reset().fadeIn(0.2).play();
+        const prev = r.actions[r.currentClip];
+        if (prev && prev !== next) prev.fadeOut(0.2);
+        r.currentClip = want;
+      }
+      r.mixer.update(dt);
+    }
     if (r.sit && r.model) {
       /* تمايل لطيف للأرجل أثناء الجلوس */
       const ph = t * 2.1 + r.phase;
