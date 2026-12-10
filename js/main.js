@@ -815,135 +815,42 @@ const partyHangingStars = [];
     partyBalloons.push(g);
   });
 
-  /* الطاولة والكيكة */
+  /* الطاولة والكيكة (مجسم 3D) */
   const tableMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
   const table = gBox(1.7, 0.75, 1.0, tableMat, 0, 0.375, 2);
   roomGroup.add(table);
   roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, -0.7, 0.375, 1.6));
   roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, 0.7, 0.375, 1.6));
 
-  /* طبق */
-  const plate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.56, 0.6, 0.05, 32),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.2 })
-  );
-  plate.position.set(0, 0.78, 2);
-  roomGroup.add(plate);
-
-  /* الطبقة السفلية (وردية) */
-  const tier1 = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.44, 0.48, 0.24, 32),
-    new THREE.MeshStandardMaterial({ color: 0xff9ec8, roughness: 0.65 })
-  );
-  tier1.position.set(0, 0.93, 2);
-  roomGroup.add(tier1);
-
-  /* الطبقة العلوية (كريمية) */
-  const tier2 = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.32, 0.2, 32),
-    new THREE.MeshStandardMaterial({ color: 0xfff4e6, roughness: 0.6 })
-  );
-  tier2.position.set(0, 1.15, 2);
-  roomGroup.add(tier2);
-
-  /* كريمة متقطرة حول الحواف */
-  const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
-  const dripGeo1 = new THREE.SphereGeometry(0.05, 8, 8);
-  const dripGeo2 = new THREE.SphereGeometry(0.04, 8, 8);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const drip = new THREE.Mesh(dripGeo1, creamMat);
-    drip.position.set(Math.cos(a) * 0.45, 1.05, 2 + Math.sin(a) * 0.45);
-    drip.scale.y = 1.6;
-    roomGroup.add(drip);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + 0.3;
-    const drip = new THREE.Mesh(dripGeo2, creamMat);
-    drip.position.set(Math.cos(a) * 0.3, 1.25, 2 + Math.sin(a) * 0.3);
-    drip.scale.y = 1.5;
-    roomGroup.add(drip);
-  }
-
-  /* كرز فوق */
-  const cherryMat = new THREE.MeshStandardMaterial({ color: 0xff2d55, roughness: 0.35 });
-  const cherryGeo = new THREE.SphereGeometry(0.045, 10, 10);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const cherry = new THREE.Mesh(cherryGeo, cherryMat);
-    cherry.position.set(Math.cos(a) * 0.2, 1.27, 2 + Math.sin(a) * 0.2);
-    roomGroup.add(cherry);
-  }
-
-  /* الشموع المنوّرة */
-  const flameGlowTex = (() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const x = c.getContext('2d');
-    const gr = x.createRadialGradient(32, 32, 2, 32, 32, 30);
-    gr.addColorStop(0, 'rgba(255, 220, 120, 0.95)');
-    gr.addColorStop(0.4, 'rgba(255, 160, 40, 0.45)');
-    gr.addColorStop(1, 'rgba(255, 120, 0, 0)');
-    x.fillStyle = gr;
-    x.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  })();
-
-  const candleColors = [0xff6ec0, 0x7ee8ff, 0xffd740, 0xb388ff, 0x69f0ae];
-  const candleGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.2, 8);
-  const flameGeo = new THREE.ConeGeometry(0.028, 0.09, 6);
-  const flameMat = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9a00, emissiveIntensity: 2 });
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const cx = Math.cos(a) * 0.17;
-    const cz = 2 + Math.sin(a) * 0.17;
-    const candle = new THREE.Mesh(candleGeo, balloonMats[i]);
-    candle.position.set(cx, 1.34, cz);
-    roomGroup.add(candle);
-    const flame = new THREE.Mesh(flameGeo, flameMat);
-    flame.position.set(cx, 1.48, cz);
-    roomGroup.add(flame);
-    const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: flameGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-    );
-    glow.scale.setScalar(0.35);
-    glow.position.set(cx, 1.5, cz);
-    roomGroup.add(glow);
-    partyFlames.push({ flame, glow, phase: i });
-  }
-
-  /* مجسم 26 فوق الكعكة */
   {
-    const topperMat = new THREE.MeshStandardMaterial({
-      color: 0xffd700,
-      metalness: 0.85,
-      roughness: 0.25,
-      emissive: 0x806000,
-      emissiveIntensity: 0.35,
-    });
-    const digits = { 2: ['111', '001', '111', '100', '111'], 6: ['111', '100', '111', '101', '111'] };
-    const topper = new THREE.Group();
-    topper.position.set(0, 2.05, 2);
-    let dx = -0.32;
-    for (const ch of ['2', '6']) {
-      const rows = digits[ch];
-      for (let r = 0; r < rows.length; r++) {
-        for (let k = 0; k < 3; k++) {
-          if (rows[r][k] === '1') {
-            const cell = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.07), topperMat);
-            cell.position.set(dx + k * 0.13, 0.26 - r * 0.13, 0);
-            topper.add(cell);
+    const cakeLoader = new GLTFLoader();
+    cakeLoader.setMeshoptDecoder(MeshoptDecoder);
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+    cakeLoader.load('assets/models/cake.glb?v=20261210e', (gltf) => {
+      const cake = gltf.scene;
+      cake.traverse((o) => {
+        if (o.isMesh) {
+          if (o.geometry && !o.geometry.attributes.normal) {
+            o.geometry.computeVertexNormals();
+          }
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (!m) continue;
+            m.envMapIntensity = 0.95;
+            if (m.map) m.map.anisotropy = maxAniso;
           }
         }
-      }
-      dx += 0.55;
-    }
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.8, 6), topperMat);
-    stick.position.set(0, -0.4, 0);
-    topper.add(stick);
-    roomGroup.add(topper);
+      });
+      const box = new THREE.Box3().setFromObject(cake);
+      const size = box.getSize(new THREE.Vector3());
+      const scale = 1.05 / Math.max(size.x, size.z, 0.001);
+      cake.scale.setScalar(scale);
+      cake.rotation.y = Math.PI;
+      box.setFromObject(cake);
+      const center = box.getCenter(new THREE.Vector3());
+      cake.position.set(-center.x, 0.75 - box.min.y, 2 - center.z);
+      roomGroup.add(cake);
+    });
   }
 
   /* أعلام معلقة (bunting) على الجدار الأمامي */
