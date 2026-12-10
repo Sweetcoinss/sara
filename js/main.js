@@ -1553,6 +1553,24 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
       }
 
       /* جاسر مربوط أصلاً بهيكل كامل: ما نبدلش جلده، ونشغل أنيميشناته بالميكسر */
+      if (kind === 'jasser') {
+        /* الملف الأصلي بلا metallicRoughnessTexture فالمعدنية الافتراضية 1.0 = أسود.
+           نخلي التكستشر والألوان الأصلية كيما هي، ونرجع المعدنية لصفر (مادي عادي مطفي). */
+        model.traverse((o) => {
+          if (!o.isMesh) return;
+          o.castShadow = true;
+          const mat = o.material;
+          if (mat && mat.isMeshStandardMaterial) {
+            mat.metalness = 0;
+            mat.roughness = 0.85;
+            if (mat.map) {
+              mat.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+              mat.map.needsUpdate = true;
+            }
+            mat.needsUpdate = true;
+          }
+        });
+      }
       if (kind === 'jasser' && gltf.animations && gltf.animations.length) {
         const mixer = new THREE.AnimationMixer(model);
         model.userData.actions = {};
@@ -2679,9 +2697,9 @@ function updateSara(dt, t) {
       }
     }
   } else {
-    /* مجسم GLB: مشي إجرائي بعظام الأرجل */
+    /* مجسم GLB: مشي إجرائي بعظام الأرجل (للمجسمات بلا أنيميشن خاصة) */
     const model = player.userData.model;
-    if (model) {
+    if (model && !model.userData.mixer) {
       const bs = model.userData.baseScale || 1;
       const rig = player.userData.rig;
       if (!onGround) {
@@ -2714,8 +2732,9 @@ function updateSara(dt, t) {
           rig.legR.rotation.x += (0 - rig.legR.rotation.x) * Math.min(1, dt * 10);
         }
       }
-      /* جاسر: أنيميشناته الخاصة تتبع نفس حالة الحركة (وقوف/مشي/جري) */
-      if (model.userData.mixer) {
+    }
+    /* جاسر: أنيميشناته الخاصة فقط (بلا حركة إنيوشا الإجرائية) */
+    if (model && model.userData.mixer) {
         const acts = model.userData.actions || {};
         const firstClip = Object.keys(acts)[0];
         const want = !onGround || speed <= 0.6
@@ -2733,7 +2752,6 @@ function updateSara(dt, t) {
           model.userData.currentClip = firstClip;
         }
         model.userData.mixer.update(dt);
-      }
     }
   }
 
@@ -2991,14 +3009,28 @@ function animate() {
     const view = state.mode === 'menu' ? menuCamOffset : camOffset;
     let tx = player.position.x;
     let tz = player.position.z + view.z;
+    let camY = view.y + height * 0.35;
+    let lookY = 1.2 + height * 0.5;
     if (state.mode === 'playing') {
-      /* الكاميرا تدور وراء ظهر الشخصية */
-      tx = player.position.x - Math.sin(player.rotation.y) * view.z;
-      tz = player.position.z - Math.cos(player.rotation.y) * view.z;
+      if (insideRoom) {
+        /* داخل الغرفة: كاميرا قريبة وراء الشخصية وتحت السقف (ROOM_H=5.4)
+           بدل الكاميرا الخارجية العالية اللي تشوف غير السقف */
+        const dist = 3.2;
+        tx = player.position.x - Math.sin(player.rotation.y) * dist;
+        tz = player.position.z - Math.cos(player.rotation.y) * dist;
+        tx = THREE.MathUtils.clamp(tx, ROOM_POS.x - ROOM_HALF_W + 0.6, ROOM_POS.x + ROOM_HALF_W - 0.6);
+        tz = THREE.MathUtils.clamp(tz, ROOM_POS.z - ROOM_HALF_D + 0.6, ROOM_POS.z + ROOM_HALF_D - 0.6);
+        camY = Math.min(ROOM_H - 0.7, player.position.y + 2.1 + height * 0.35);
+        lookY = player.position.y + 1.15 + height * 0.5;
+      } else {
+        /* الكاميرا تدور وراء ظهر الشخصية */
+        tx = player.position.x - Math.sin(player.rotation.y) * view.z;
+        tz = player.position.z - Math.cos(player.rotation.y) * view.z;
+      }
     }
-    const camTarget = new THREE.Vector3(tx, view.y + height * 0.35, tz);
+    const camTarget = new THREE.Vector3(tx, camY, tz);
     camera.position.lerp(camTarget, 1 - Math.pow(0.0015, dt));
-    camera.lookAt(player.position.x, 1.2 + height * 0.5, player.position.z);
+    camera.lookAt(player.position.x, lookY, player.position.z);
   }
 
   renderer.render(scene, camera);
