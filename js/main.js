@@ -2056,6 +2056,15 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
         }
       });
       if (srcMesh && !hasSkin && !(gltf.animations && gltf.animations.length)) {
+        srcMesh.updateMatrix();
+        if (!srcMesh.matrix.equals(new THREE.Matrix4())) {
+          srcMesh.geometry = srcMesh.geometry.clone();
+          srcMesh.geometry.applyMatrix4(srcMesh.matrix);
+          srcMesh.position.set(0, 0, 0);
+          srcMesh.rotation.set(0, 0, 0);
+          srcMesh.scale.set(1, 1, 1);
+          srcMesh.updateMatrix();
+        }
         const skinned = rigLowerBody(srcMesh);
         srcMesh.parent.add(skinned);
         srcMesh.parent.remove(srcMesh);
@@ -2102,7 +2111,7 @@ function loadGlbCharacter(url, kind, blocking = true, onDone = null) {
   );
 }
 
-loadGlbCharacter('assets/models/kagome.glb?v=20261210d', 'girl', true);
+loadGlbCharacter('assets/models/kagome.glb?v=20261210e', 'girl', true);
 loadGlbCharacter('assets/models/jasser.glb?v=20261210d', 'jasser', false);
 
 /* ==================== المدخلات ==================== */
