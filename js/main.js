@@ -18,6 +18,20 @@ const JUMP_VELOCITY = 9.5;
 const SYMBOLS = ['{ }', '</>', ';', '( )', '=>', '#', '[ ]', '&&', '0/1'];
 const CRYSTAL_COLORS = [0x00e5ff, 0xff4dd2, 0xffd740, 0x69f0ae, 0xb388ff, 0xff8a65, 0x40c4ff, 0xf06292, 0xccff90];
 
+/* ==================== حالة اللعبة والمنظور ==================== */
+const state = {
+  mode: 'menu',
+  score: 0,
+  hearts: MAX_HEARTS,
+  invuln: 0,
+  time: 0,
+  best: Number(localStorage.getItem('sara-best') || 0),
+};
+let firstPerson = false;
+let tpYaw = Math.PI;
+let tpPitch = 0.34;
+let tpDist = 5.5;
+
 /* ==================== عناصر الواجهة ==================== */
 const canvas = document.getElementById('game');
 const scoreEl = document.getElementById('score');
@@ -1937,15 +1951,7 @@ function vibrate(ms) {
   if (navigator.vibrate) navigator.vibrate(ms);
 }
 
-/* ==================== حالة اللعبة ==================== */
-const state = {
-  mode: 'menu',
-  score: 0,
-  hearts: MAX_HEARTS,
-  invuln: 0,
-  time: 0,
-  best: Number(localStorage.getItem('sara-best') || 0),
-};
+/* ==================== الفيزياء والمتغيرات ==================== */
 const vel = new THREE.Vector3();
 let vy = 0;
 let height = 0;
@@ -2299,11 +2305,6 @@ auraBtn.addEventListener('click', () => {
 });
 
 /* ==================== تبديل المنظور (الأول / الثالث) ==================== */
-let firstPerson = false;
-let tpYaw = Math.PI;
-let tpPitch = 0.34;
-let tpDist = 5.5;
-
 function setCameraMode(isFirst, announce = true) {
   firstPerson = isFirst;
   if (!firstPerson) {
