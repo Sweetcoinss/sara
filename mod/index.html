@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>جاسر — مود إنيوشا | sara/mod</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a1d24;font-family:system-ui,sans-serif}
+  #hud{position:fixed;top:12px;left:12px;color:#cfd6e4;background:rgba(0,0,0,.45);
+       padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.7;direction:rtl;z-index:10;max-width:82vw}
+  #hud b{color:#7fd6a8}
+  .touch-only{display:none}
+  @media (pointer: coarse){ .desk-only{display:none} .touch-only{display:inline} }
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+           color:#8a93a6;font-size:15px;z-index:5;text-align:center;padding:0 20px}
+  #joy{position:fixed;left:24px;bottom:28px;width:120px;height:120px;border-radius:50%;
+       background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.18);
+       display:flex;align-items:center;justify-content:center;touch-action:none;z-index:20}
+  #knob{width:52px;height:52px;border-radius:50%;background:rgba(127,214,168,.55);pointer-events:none}
+  #animBtn{position:fixed;right:24px;bottom:44px;width:64px;height:64px;border-radius:50%;
+       background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);color:#fff;
+       font-size:26px;display:flex;align-items:center;justify-content:center;
+       touch-action:none;user-select:none;z-index:20}
+  @media (pointer: fine){ #joy,#animBtn{display:none} }
+</style>
+</head>
+<body>
+<div id="hud">
+  <span class="desk-only"><b>WASD</b> تحرك &nbsp;·&nbsp; <b>الفارة</b> دور الكاميرا &nbsp;·&nbsp; <b>عجلة</b> زوم &nbsp;·&nbsp; <b>1-4</b> أنيماسيون</span>
+  <span class="touch-only"><b>العصا</b> للحركة &nbsp;·&nbsp; <b>اسحب</b> للكاميرا &nbsp;·&nbsp; <b>🎬</b> بدّل الأنيماسيون</span>
+  <div>مجسم <b>جاسر</b> بحركة إنيوشا من لعبة سارة (اهتزاز، ميل، ضغط) — بدون كاغومي</div>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="animBtn">🎬</div>
+<div id="loading">Loading Jasser (Inuyasha style)...</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ===== المشهد (عالم فارغ للتجربة) ===== */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.domElement.style.touchAction = 'none';
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1d24);
+scene.fog = new THREE.Fog(0x1a1d24, 8, 18);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 100);
+camera.position.set(0, 1.4, -2.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.8, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.minDistance = 0.6;
+controls.maxDistance = 8;
+
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2d35, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(3, 6, -4);
+sun.castShadow = true;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(6, 64),
+  new THREE.MeshStandardMaterial({ color: 0x232833, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+scene.add(new THREE.GridHelper(12, 24, 0x39404f, 0x2a303c));
+
+/* ===== اللاعب: مجسم جاسر =====
+   نظام الحركة منسوخ من فرع GLB في js/main.js (أسطر 2643-2679):
+   - المشي: walkPhase += dt*(6+speed*1.6)، اهتزاز step*0.045، ميل rotation.x=-0.08،
+     تمايل rotation.z=raw*0.05، ضغط scale (1+step*0.02 / 1-step*0.03)
+   - الوقوف: تنفس scale.y بـ sin(t*2)*0.01 وتمايل sin(t*1.3)*0.02
+   الفرق: جاسر مربوط أصلاً بهيكل كامل (19 عظم) فالأرجل تتحرك بأنيميشن Walk/Jog
+   الخاصة به بنفس إيقاع/سرعة حركة إنيوشا، بدل عظام legL/legR الاصطناعية. */
+const player = new THREE.Group();
+scene.add(player);
+
+let model = null;          // gltf.scene بعد ضبط الحجم والتمركز (مثل sara)
+let baseScale = 1;         // bs في كود سارة
+let mixer = null;
+const actions = {};
+let currentAction = null;
+let forcedClip = null;     // اختيار يدوي بزر 🎬 أو الأرقام 1-4
+let walkPhase = 0;
+
+function playClip(name) {
+  if (!mixer || !actions[name]) return;
+  const next = actions[name];
+  if (currentAction === next) return;
+  next.reset().fadeIn(0.25).play();
+  if (currentAction) currentAction.fadeOut(0.25);
+  currentAction = next;
+}
+function idleClip() {
+  if (actions['Idle']) return 'Idle';
+  if (actions['Jasser_Idle']) return 'Jasser_Idle';
+  return Object.keys(actions)[0];
+}
+function moveClip(speedNorm) {
+  if (speedNorm > 0.75 && actions['Jog']) return 'Jog';
+  if (actions['Walk']) return 'Walk';
+  return idleClip();
+}
+
+new GLTFLoader().load('jasser-animated.glb', (gltf) => {
+  model = gltf.scene;
+  model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+  /* نفس ضبط سارة في loadGlbCharacter: ارتفاع 1.6، أرضية عند الصفر، تمركز X/Z */
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const s = 1.6 / Math.max(size.y, 0.001);
+  model.scale.setScalar(s);
+  baseScale = s;
+  box.setFromObject(model);
+  model.position.y -= box.min.y;
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.z -= center.z;
+  player.add(model);
+
+  mixer = new THREE.AnimationMixer(model);
+  gltf.animations.forEach((clip) => { actions[clip.name] = mixer.clipAction(clip); });
+  playClip(idleClip());
+
+  document.getElementById('loading').remove();
+}, undefined, () => {
+  document.getElementById('loading').textContent = 'تعذر تحميل مجسم جاسر — تأكد أن jasser-animated.glb بجانب هذه الصفحة';
+});
+
+/* ===== التحكم: لوحة مفاتيح + عصا لمس ===== */
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code.startsWith('Digit')) {
+    const names = Object.keys(actions);
+    const i = parseInt(e.code.slice(5), 10) - 1;
+    forcedClip = names[i] || null;
+  }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+const joy = document.getElementById('joy');
+const knob = document.getElementById('knob');
+const joyVec = { x: 0, y: 0 };
+let joyId = null;
+const JOY_R = 40;
+function joyMove(e) {
+  const r = joy.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = e.clientX - cx, dy = e.clientY - cy;
+  const len = Math.hypot(dx, dy) || 1;
+  const cl = Math.min(len, JOY_R);
+  dx = dx / len * cl; dy = dy / len * cl;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyVec.x = dx / JOY_R; joyVec.y = dy / JOY_R;
+}
+joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(joyId); joyMove(e); });
+joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) joyMove(e); });
+function joyEnd(e) {
+  if (e.pointerId === joyId) { joyId = null; joyVec.x = joyVec.y = 0; knob.style.transform = ''; }
+}
+joy.addEventListener('pointerup', joyEnd);
+joy.addEventListener('pointercancel', joyEnd);
+
+document.getElementById('animBtn').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  const names = Object.keys(actions);
+  if (!names.length) return;
+  const idx = forcedClip ? names.indexOf(forcedClip) : -1;
+  forcedClip = names[(idx + 1) % names.length];
+});
+
+/* ===== الحلقة الرئيسية ===== */
+const clock = new THREE.Clock();
+const camDir = new THREE.Vector3();
+const camRight = new THREE.Vector3();
+const move = new THREE.Vector3();
+const target = new THREE.Vector3();
+const WALK_SPEED = 2.2; // وحدة/ثانية عند العصا الكاملة أو WASD
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  move.set(joyVec.x, 0, joyVec.y);
+  if (keys['KeyW'] || keys['ArrowUp']) move.z -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) move.z += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) move.x -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) move.x += 1;
+  move.clampLength(0, 1);
+  const speedNorm = move.length();
+  const moving = speedNorm > 0.01;
+
+  if (moving) {
+    camera.getWorldDirection(camDir);
+    camDir.y = 0; camDir.normalize();
+    camRight.crossVectors(camDir, new THREE.Vector3(0, 1, 0)).negate();
+    const dir = new THREE.Vector3()
+      .addScaledVector(camDir, -move.z)
+      .addScaledVector(camRight, move.x)
+      .normalize();
+    player.position.addScaledVector(dir, WALK_SPEED * speedNorm * dt);
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -5, 5);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -5, 5);
+    player.rotation.y = Math.atan2(dir.x, dir.z);
+  }
+
+  if (model) {
+    const bs = baseScale;
+    if (moving) {
+      /* حركة إنيوشا (فرع GLB في سارة): نفس المعادلات */
+      walkPhase += dt * (6 + (WALK_SPEED * speedNorm) * 1.6);
+      const raw = Math.sin(walkPhase);
+      const step = Math.abs(Math.cos(walkPhase));
+      player.position.y = step * 0.045;
+      model.rotation.x = -0.08;
+      model.rotation.z = raw * 0.05;
+      model.scale.set(bs * (1 + step * 0.02), bs * (1 - step * 0.03), bs * (1 + step * 0.02));
+      playClip(forcedClip || moveClip(speedNorm));
+    } else {
+      player.position.y += (0 - player.position.y) * Math.min(1, dt * 10);
+      model.rotation.x += (0 - model.rotation.x) * Math.min(1, dt * 10);
+      model.rotation.z = Math.sin(t * 1.3) * 0.02;
+      model.scale.set(bs, bs * (1 + Math.sin(t * 2) * 0.01), bs);
+      playClip(forcedClip || idleClip());
+    }
+  }
+  if (forcedClip && !moving && currentAction) { /* الزر اليدوي يبقى شغال حتى في الوقوف */ }
+
+  if (mixer) mixer.update(dt);
+  target.set(player.position.x, 0.8, player.position.z);
+  controls.target.lerp(target, 0.15);
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
