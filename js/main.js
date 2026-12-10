@@ -332,6 +332,7 @@ const SEAT_BLOCKS = [
   { x0: -8.55, x1: -3.25, z0: -8.0, z1: -2.05 },
   { x0: 3.25, x1: 8.55, z0: -8.0, z1: -2.05 },
 ];
+const ROOM_COLLIDERS = [];
 
 /* أماكن الجلوس: كل كراسي الجمهور + كرسي سارة الخاص عند الكعكة */
 const SEAT_SPOTS = [];
@@ -536,6 +537,7 @@ scene.add(roomGroup);
       const cap = new THREE.Mesh(pillarCapGeo, wallGoldMat);
       cap.position.set(cx, ROOM_H - 0.16, cz);
       roomGroup.add(p, base, cap);
+      ROOM_COLLIDERS.push({ x: cx, z: cz, r: 0.52 });
     }
   }
 
@@ -943,8 +945,39 @@ const partyHangingStars = [];
       });
     };
 
+    /* مواقع البالونات: باقات أرضية فخمة + باقات علوية على الجدران والزوايا */
+    const balloonSpots = [
+      /* حول طاولة الكيكة وعرش سارة */
+      { x: -2.35, y: 0.35, z: 2.0, h: 1.75, grounded: true, ry: 0.4 },
+      { x: 2.35, y: 0.35, z: 2.0, h: 1.75, grounded: true, ry: -0.4 },
+      { x: -2.55, y: 0.4, z: 4.15, h: 1.65, grounded: true, ry: 0.8 },
+      { x: 2.55, y: 0.4, z: 4.15, h: 1.65, grounded: true, ry: -0.8 },
+      /* مدخل الممر الترحيبي */
+      { x: -2.35, y: 0.38, z: 8.2, h: 1.7, grounded: true, ry: 0.3 },
+      { x: 2.35, y: 0.38, z: 8.2, h: 1.7, grounded: true, ry: -0.3 },
+      /* زوايا الغرفة الأربع */
+      { x: -9.3, y: 0.45, z: -9.3, h: 1.95, grounded: true, ry: 0.7 },
+      { x: 9.3, y: 0.45, z: -9.3, h: 1.95, grounded: true, ry: -0.7 },
+      { x: -9.3, y: 0.45, z: 9.3, h: 1.95, grounded: true, ry: 2.3 },
+      { x: 9.3, y: 0.45, z: 9.3, h: 1.95, grounded: true, ry: -2.3 },
+      /* باقات طائرة على الجدار الخلفي والجانبين */
+      { x: -6.4, y: 3.1, z: -10.1, h: 1.35, grounded: false, ry: 0.2 },
+      { x: -3.2, y: 3.3, z: -10.1, h: 1.3, grounded: false, ry: -0.3 },
+      { x: 3.2, y: 3.3, z: -10.1, h: 1.3, grounded: false, ry: 0.3 },
+      { x: 6.4, y: 3.1, z: -10.1, h: 1.35, grounded: false, ry: -0.2 },
+      { x: -10.1, y: 3.15, z: -4.2, h: 1.3, grounded: false, ry: 1.4 },
+      { x: -10.1, y: 3.15, z: 4.2, h: 1.3, grounded: false, ry: 1.7 },
+      { x: 10.1, y: 3.15, z: -4.2, h: 1.3, grounded: false, ry: -1.4 },
+      { x: 10.1, y: 3.15, z: 4.2, h: 1.3, grounded: false, ry: -1.7 },
+    ];
+    for (const spot of balloonSpots) {
+      if (spot.grounded) {
+        ROOM_COLLIDERS.push({ x: spot.x, z: spot.z, r: +(spot.h * 0.34 + 0.14).toFixed(2) });
+      }
+    }
+
     /* مجسم البالونات من ملف 3D بدلاً من البالونات البرمجية */
-    propLoader.load('assets/models/balloons.glb?v=20261210g', (gltf) => {
+    propLoader.load('assets/models/balloons.glb?v=20261210h', (gltf) => {
       const template = gltf.scene;
       prepareProp(template);
       template.traverse((o) => {
@@ -976,32 +1009,6 @@ const partyHangingStars = [];
       });
       const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xf7d888 });
       const weightGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.14, 12);
-
-      /* مواقع البالونات: باقات أرضية فخمة + باقات علوية على الجدران والزوايا */
-      const balloonSpots = [
-        /* حول طاولة الكيكة وعرش سارة */
-        { x: -2.15, y: 0.35, z: 2.0, h: 1.75, grounded: true, ry: 0.4 },
-        { x: 2.15, y: 0.35, z: 2.0, h: 1.75, grounded: true, ry: -0.4 },
-        { x: -2.55, y: 0.4, z: 4.15, h: 1.65, grounded: true, ry: 0.8 },
-        { x: 2.55, y: 0.4, z: 4.15, h: 1.65, grounded: true, ry: -0.8 },
-        /* مدخل الممر الترحيبي */
-        { x: -2.35, y: 0.38, z: 8.2, h: 1.7, grounded: true, ry: 0.3 },
-        { x: 2.35, y: 0.38, z: 8.2, h: 1.7, grounded: true, ry: -0.3 },
-        /* زوايا الغرفة الأربع */
-        { x: -9.3, y: 0.45, z: -9.3, h: 1.95, grounded: true, ry: 0.7 },
-        { x: 9.3, y: 0.45, z: -9.3, h: 1.95, grounded: true, ry: -0.7 },
-        { x: -9.3, y: 0.45, z: 9.3, h: 1.95, grounded: true, ry: 2.3 },
-        { x: 9.3, y: 0.45, z: 9.3, h: 1.95, grounded: true, ry: -2.3 },
-        /* باقات طائرة على الجدار الخلفي والجانبين */
-        { x: -6.4, y: 3.1, z: -10.1, h: 1.35, grounded: false, ry: 0.2 },
-        { x: -3.2, y: 3.3, z: -10.1, h: 1.3, grounded: false, ry: -0.3 },
-        { x: 3.2, y: 3.3, z: -10.1, h: 1.3, grounded: false, ry: 0.3 },
-        { x: 6.4, y: 3.1, z: -10.1, h: 1.35, grounded: false, ry: -0.2 },
-        { x: -10.1, y: 3.15, z: -4.2, h: 1.3, grounded: false, ry: 1.4 },
-        { x: -10.1, y: 3.15, z: 4.2, h: 1.3, grounded: false, ry: 1.7 },
-        { x: 10.1, y: 3.15, z: -4.2, h: 1.3, grounded: false, ry: -1.4 },
-        { x: 10.1, y: 3.15, z: 4.2, h: 1.3, grounded: false, ry: -1.7 },
-      ];
 
       balloonSpots.forEach((spot, i) => {
         const g = new THREE.Group();
@@ -1146,6 +1153,7 @@ const partyHangingStars = [];
         o.position.y = 1.1;
         ped.add(b, c, t, o);
         roomGroup.add(ped);
+        ROOM_COLLIDERS.push({ x: px, z: pz, r: 0.48 });
       }
     }
   }
@@ -1180,6 +1188,7 @@ const partyHangingStars = [];
         gift.add(bow);
       }
       roomGroup.add(gift);
+      ROOM_COLLIDERS.push({ x: gs.x, z: gs.z, r: +(gs.size * 0.65 + 0.24).toFixed(2) });
     }
   }
 
@@ -2972,6 +2981,25 @@ function updateSara(dt, t) {
       if (pushX < pushZ) player.position.x = thx + Math.sign(tdx || 1) * thw;
       else player.position.z = thz + Math.sign(tdz || 1) * thd;
     }
+
+    /* مجسمات الزينة الأرضية (البالونات، الفوانيس، الهدايا، وأعمدة الزوايا) مصمتة */
+    for (const col of ROOM_COLLIDERS) {
+      const cx = ROOM_POS.x + col.x;
+      const cz = ROOM_POS.z + col.z;
+      const cdx = player.position.x - cx;
+      const cdz = player.position.z - cz;
+      const distSq = cdx * cdx + cdz * cdz;
+      if (distSq < col.r * col.r) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = distSq > 1e-6 ? cdx / dist : 0;
+        const nz = distSq > 1e-6 ? cdz / dist : 1;
+        player.position.x = cx + nx * col.r;
+        player.position.z = cz + nz * col.r;
+      }
+    }
+
+    player.position.x = THREE.MathUtils.clamp(player.position.x, ROOM_POS.x - limX, ROOM_POS.x + limX);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, ROOM_POS.z - limZ, ROOM_POS.z + limZ);
   } else {
     /* جدران النفق */
     if (player.position.z > -5.8 && player.position.z < 14 && Math.abs(player.position.x) < 2.6) {
