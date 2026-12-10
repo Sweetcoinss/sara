@@ -21,17 +21,22 @@
        background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);color:#fff;
        font-size:26px;display:flex;align-items:center;justify-content:center;
        touch-action:none;user-select:none;z-index:20}
+  #viewBtn{position:fixed;top:12px;right:12px;z-index:20;padding:9px 14px;border-radius:999px;
+       background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.25);color:#fff;
+       font-size:14px;font-family:system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+  #viewBtn.on{background:rgba(127,214,168,.35);border-color:#7fd6a8;color:#d8ffe9}
   @media (pointer: fine){ #joy,#animBtn{display:none} }
 </style>
 </head>
 <body>
 <div id="hud">
-  <span class="desk-only"><b>WASD</b> تحرك &nbsp;·&nbsp; <b>الفارة</b> دور الكاميرا &nbsp;·&nbsp; <b>عجلة</b> زوم &nbsp;·&nbsp; <b>1-4</b> أنيماسيون</span>
+  <span class="desk-only"><b>WASD</b> تحرك &nbsp;·&nbsp; <b>الفارة</b> دور الكاميرا &nbsp;·&nbsp; <b>عجلة</b> زوم &nbsp;·&nbsp; <b>V</b> منظور الشخص الثالث &nbsp;·&nbsp; <b>1-4</b> أنيماسيون</span>
   <span class="touch-only"><b>العصا</b> للحركة &nbsp;·&nbsp; <b>اسحب</b> للكاميرا &nbsp;·&nbsp; <b>🎬</b> بدّل الأنيماسيون</span>
   <div>مجسم <b>جاسر</b> بحركة إنيوشا من لعبة سارة (اهتزاز، ميل، ضغط) — بدون كاغومي</div>
 </div>
 <div id="joy"><div id="knob"></div></div>
 <div id="animBtn">🎬</div>
+<button id="viewBtn" type="button">👤 منظور الشخص الثالث</button>
 <div id="loading">Loading Jasser (Inuyasha style)...</div>
 
 <script type="importmap">
@@ -100,6 +105,24 @@ let currentAction = null;
 let forcedClip = null;     // اختيار يدوي بزر 🎬 أو الأرقام 1-4
 let walkPhase = 0;
 
+/* ===== منظور الشخص الثالث: كاميرا وراء اللاعب تتبع اتجاه حركته ===== */
+let thirdPerson = false;
+let tpYaw = 0; // اتجاه الكاميرا الحالي (يتبع اتجاه اللاعب بسلاسة)
+const tpDesired = new THREE.Vector3();
+const viewBtn = document.getElementById('viewBtn');
+function setThirdPerson(on) {
+  thirdPerson = on;
+  controls.enabled = !on; // نوقف التحكم الحر بالكاميرا في المنظور الثالث
+  viewBtn.classList.toggle('on', on);
+  viewBtn.textContent = on ? '👤 منظور الشخص الثالث ✓' : '👤 منظور الشخص الثالث';
+  if (on) {
+    tpYaw = player.rotation.y;
+  } else {
+    controls.target.set(player.position.x, 0.8, player.position.z);
+  }
+}
+viewBtn.addEventListener('click', () => setThirdPerson(!thirdPerson));
+
 function playClip(name) {
   if (!mixer || !actions[name]) return;
   const next = actions[name];
@@ -149,6 +172,7 @@ new GLTFLoader().load('jasser-animated.glb', (gltf) => {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (e.code === 'KeyV' && !e.repeat) setThirdPerson(!thirdPerson);
   if (e.code.startsWith('Digit')) {
     const names = Object.keys(actions);
     const i = parseInt(e.code.slice(5), 10) - 1;
@@ -246,9 +270,30 @@ function animate() {
   if (forcedClip && !moving && currentAction) { /* الزر اليدوي يبقى شغال حتى في الوقوف */ }
 
   if (mixer) mixer.update(dt);
-  target.set(player.position.x, 0.8, player.position.z);
-  controls.target.lerp(target, 0.15);
-  controls.update();
+  if (thirdPerson) {
+    /* منظور ثالث: الكاميرا وراء اللاعب، تدور بسلاسة وراء اتجاه حركته */
+    if (moving) {
+      let d = player.rotation.y - tpYaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d)); // أقصر طريق للزاوية
+      tpYaw += d * Math.min(1, dt * 4);
+    }
+    const fx = Math.sin(tpYaw), fz = Math.cos(tpYaw);
+    tpDesired.set(
+      player.position.x - fx * 3.0,
+      player.position.y + 1.7,
+      player.position.z - fz * 3.0
+    );
+    camera.position.lerp(tpDesired, Math.min(1, dt * 6));
+    camera.lookAt(
+      player.position.x + fx * 1.5,
+      player.position.y + 1.1,
+      player.position.z + fz * 1.5
+    );
+  } else {
+    target.set(player.position.x, 0.8, player.position.z);
+    controls.target.lerp(target, 0.15);
+    controls.update();
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
