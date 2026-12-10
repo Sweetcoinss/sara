@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 3,
-  "latestVersionName": "1.0.2",
-  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.4-fixed/sara-android-native-fixed-v4.apk",
+  "latestVersionCode": 4,
+  "latestVersionName": "1.0.3",
+  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.5-fixed/sara-android-native-fixed-v5.apk",
   "apkSizeBytes": 33893453,
-  "sha256": "58F86909F1D4B1E3C07F00CD1EFD39A8EC01723FA50191B52E70560782C3BA70",
-  "releaseNotes": "صور جدران SARA جديدة مولدة برمجيا (إصلاح انقلاب الصور) + تحسينات أداء للهاتف. + كل الإصلاحات السابقة.",
+  "sha256": "D0FA84A1069C005EF58A463F0B1A751FCB143F1B6E951908DB0390A1BAD093FB",
+  "releaseNotes": "شريط فحص التحديثات عند دخول اللعبة + زر تثبيت بعد اكتمال التنزيل. + كل الإصلاحات السابقة.",
   "forceUpdate": false,
   "minSupportedVersionCode": 1,
   "publishedAt": "2026-12-10"
