@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 5,
-  "latestVersionName": "1.0.4",
-  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.6-fixed/sara-android-native-fixed-v6.apk",
-  "apkSizeBytes": 27802701,
-  "sha256": "1C4C290C6D8B1B29E29F79A2749F0C4C9F591B6B795CDE8726F369A0F8D36EA9",
-  "releaseNotes": "مجسم كاجومي المجهز (rigged) بوضعية وقوف طبيعية ومشي إجرائي بالأرجل. + كل الإصلاحات السابقة وشريط فحص التحديثات.",
+  "latestVersionCode": 6,
+  "latestVersionName": "1.0.5",
+  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.7-fixed/sara-android-native-fixed-v7.apk",
+  "apkSizeBytes": 27860045,
+  "sha256": "114626A8AF4B06B332D2C77D65B3BDF02DEC6B8B5A05319F8FD8971C9B4C1A10",
+  "releaseNotes": "كاجومي المجهز الآن بحركات حقيقية Idle/Walk/Jog (أُعيد توجيهها من موقع 3DValley على هيكل المجسم). + كل الإصلاحات السابقة وشريط فحص التحديثات.",
   "forceUpdate": false,
   "minSupportedVersionCode": 1,
   "publishedAt": "2026-12-10"
