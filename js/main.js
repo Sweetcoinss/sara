@@ -815,20 +815,13 @@ const partyHangingStars = [];
     partyBalloons.push(g);
   });
 
-  /* الطاولة والكيكة (مجسم 3D) */
-  const tableMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-  const table = gBox(1.7, 0.75, 1.0, tableMat, 0, 0.375, 2);
-  roomGroup.add(table);
-  roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, -0.7, 0.375, 1.6));
-  roomGroup.add(gBox(0.1, 0.75, 0.1, tableMat, 0.7, 0.375, 1.6));
-
+  /* الطاولة والكيكة (مجسمات 3D) */
   {
-    const cakeLoader = new GLTFLoader();
-    cakeLoader.setMeshoptDecoder(MeshoptDecoder);
+    const propLoader = new GLTFLoader();
+    propLoader.setMeshoptDecoder(MeshoptDecoder);
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-    cakeLoader.load('assets/models/cake.glb?v=20261210e', (gltf) => {
-      const cake = gltf.scene;
-      cake.traverse((o) => {
+    const prepareProp = (obj) => {
+      obj.traverse((o) => {
         if (o.isMesh) {
           if (o.geometry && !o.geometry.attributes.normal) {
             o.geometry.computeVertexNormals();
@@ -841,14 +834,44 @@ const partyHangingStars = [];
           }
         }
       });
+    };
+
+    let tableTopY = 0.7;
+    let cakeObj = null;
+    let cakeLocalMinY = 0;
+    const alignCake = () => {
+      if (!cakeObj) return;
+      cakeObj.position.y = tableTopY - cakeLocalMinY;
+    };
+
+    propLoader.load('assets/models/table.glb?v=20261210f', (gltf) => {
+      const table = gltf.scene;
+      prepareProp(table);
+      const box = new THREE.Box3().setFromObject(table);
+      const size = box.getSize(new THREE.Vector3());
+      const scale = 1.68 / Math.max(size.x, 0.001);
+      table.scale.setScalar(scale);
+      box.setFromObject(table);
+      const center = box.getCenter(new THREE.Vector3());
+      table.position.set(-center.x, -box.min.y, 2 - center.z);
+      tableTopY = box.max.y - box.min.y;
+      roomGroup.add(table);
+      alignCake();
+    });
+
+    propLoader.load('assets/models/cake.glb?v=20261210f', (gltf) => {
+      const cake = gltf.scene;
+      prepareProp(cake);
       const box = new THREE.Box3().setFromObject(cake);
       const size = box.getSize(new THREE.Vector3());
-      const scale = 1.05 / Math.max(size.x, size.z, 0.001);
+      const scale = 1.0 / Math.max(size.x, size.z, 0.001);
       cake.scale.setScalar(scale);
       cake.rotation.y = Math.PI;
       box.setFromObject(cake);
       const center = box.getCenter(new THREE.Vector3());
-      cake.position.set(-center.x, 0.75 - box.min.y, 2 - center.z);
+      cakeLocalMinY = box.min.y;
+      cake.position.set(-center.x, tableTopY - cakeLocalMinY, 2 - center.z);
+      cakeObj = cake;
       roomGroup.add(cake);
     });
   }
