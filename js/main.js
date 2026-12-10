@@ -2428,19 +2428,26 @@ function resetGame() {
   updateHUD();
 }
 
+async function lockLandscape() {
+  if (screen.orientation && screen.orientation.lock) {
+    try {
+      await screen.orientation.lock('landscape');
+    } catch {}
+  }
+}
+
+function enterLandscapeFullscreen() {
+  const el = document.documentElement;
+  if (el.requestFullscreen && !document.fullscreenElement) {
+    return el.requestFullscreen().then(lockLandscape).catch(lockLandscape);
+  }
+  return lockLandscape();
+}
+
 function beginPlay() {
   initAudio();
   if (window.matchMedia('(pointer: coarse)').matches) {
-    const lockLandscape = () => {
-      if (screen.orientation && screen.orientation.lock) {
-        screen.orientation.lock('landscape').catch(() => {});
-      }
-    };
-    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().then(lockLandscape).catch(() => {});
-    } else {
-      lockLandscape();
-    }
+    enterLandscapeFullscreen();
   }
   overlay.classList.add('hidden');
   charOverlay.classList.add('hidden');
@@ -2484,10 +2491,7 @@ const rotateBtn2 = document.getElementById('rotateBtn2');
 function tryRotate() {
   rotateOverlay.classList.add('dismissed');
   initAudio();
-  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-  if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(() => {});
-  }
+  enterLandscapeFullscreen();
 }
 rotateBtn.addEventListener('click', tryRotate);
 rotateBtn2.addEventListener('click', tryRotate);
