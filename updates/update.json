@@ -1,0 +1,11 @@
+{
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0.0",
+  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.1-fixed/sara-android-native-fixed.apk",
+  "apkSizeBytes": 34024475,
+  "sha256": "86A321B9C62E811A2B89F7F53C9056922CF27C59D27385261A46DA4D482FB223",
+  "releaseNotes": "إصلاح الشاشة البيضاء عند دخول اللعبة (glUniform1i + ACES tone mapping).",
+  "forceUpdate": false,
+  "minSupportedVersionCode": 1,
+  "publishedAt": "2026-12-10"
+}

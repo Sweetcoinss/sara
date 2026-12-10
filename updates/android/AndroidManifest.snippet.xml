@@ -1,0 +1,26 @@
+<!--
+  إضافات AndroidManifest.xml اللازمة للمحدِّث السحابي.
+  انسخ ما يلي إلى ملفات مشروع الأندرويد الأصلي (MainActivity.kt) ثم أعد البناء:
+
+  1) داخل <manifest> بجانب الأذونات الموجودة:
+       <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+  2) داخل <application>:
+       <provider
+           android:name="androidx.core.content.FileProvider"
+           android:authorities="${applicationId}.fileprovider"
+           android:exported="false"
+           android:grantUriPermissions="true">
+           <meta-data
+               android:name="android.support.FILE_PROVIDER_PATHS"
+               android:resource="@xml/file_paths" />
+       </provider>
+
+  3) أضِف محتوى file_paths.xml أدناه في res/xml/file_paths.xml
+
+  4) في MainActivity.onCreate بعد super.onCreate أضِف:
+       com.sweetcoinss.sara.updates.UpdateManager.check(this)
+
+  5) تأكد أن مشروعك فيه androidx.core (FileProvider):
+       implementation("androidx.core:core-ktx:1.13.1")
+-->
