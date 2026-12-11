@@ -1,11 +1,11 @@
 {
-  "latestVersionCode": 10,
-  "latestVersionName": "1.0.9",
-  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.9/sara-android-native-fixed-v11.apk",
-  "apkSizeBytes": 28228786,
-  "sha256": "C41A0A1C7E82332E9B7CFC84B5AE762A2B3A993A96F7342605C12DBE18F7FF02",
-  "releaseNotes": "كاجومي بـ7 حركات (Idle/Walk/Jog/Jump/Sit/Dance) + زر رقص 💃 جديد، حركة قفز حقيقية عند القفز، وجلوس بحركة حقيقية على الكراسي. ملاحظة: هذه النسخة موقعة بمفتاح توقيع جديد — أول تثبيت فوق النسخة القديمة يحتاج إلغاء التثبيت مرة واحدة، وبعدها كل تحديث يصلك من داخل التطبيق.",
+  "latestVersionCode": 8,
+  "latestVersionName": "1.0.7",
+  "apkUrl": "https://github.com/Sweetcoinss/sara/releases/download/v1.0.9-fixed/sara-android-native-fixed-v9.apk",
+  "apkSizeBytes": 27942066,
+  "sha256": "01AD155A13347C1045DBA8686CB7FEB039F4384D8B0AED6B9DF38E0F79C5DF36",
+  "releaseNotes": "أيقونة تطبيق جديدة قوية: تاج ذهبي واسم SARA وسارة على تدرّج بنفسجي-وردي. + غرفة الحفلة الليلية خلف باب العرش وكل الإصلاحات السابقة.",
   "forceUpdate": false,
   "minSupportedVersionCode": 1,
-  "publishedAt": "2026-12-11"
+  "publishedAt": "2026-12-10"
 }
